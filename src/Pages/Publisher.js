@@ -4,6 +4,7 @@ import { GoogleLogin } from '@react-oauth/google';
 import { googleLogout } from '@react-oauth/google';
 import { jwtDecode } from "jwt-decode";
 import Crud from '../Auth/Crud';
+import axios from 'axios';
 
 const Publisher = () => {
   const [selectedFiles, setSelectedFiles] = useState([]);
@@ -228,6 +229,59 @@ const Publisher = () => {
     setCurrentIndex((prevIndex) => Math.min(prevIndex + 1, selectedFiles.length - 1))
   }
 
+  const handleGoogleLogin = async (credentialResponse) => {
+    const decoded = jwtDecode(credentialResponse.credential);
+    
+    try {
+      // Send the Google credential to the backend for verification and user session creation
+      const response = await axios.post('http://localhost:5000/auth/google', {
+        credential: credentialResponse.credential,
+      });
+
+      if (response.data.success) {
+        // Store the JWT token in localStorage or as a cookie (for simplicity, using localStorage here)
+        localStorage.setItem('token', response.data.token);
+        console.log('User signed in successfully:', decoded);
+      } else {
+        console.error('Failed to sign in');
+      }
+    } catch (error) {
+      console.error('Error during sign-in:', error);
+    }
+  };
+
+  const isLoggedIn = () => {
+    const token = localStorage.getItem('token');
+    if (!token) return false;
+  
+    // Optionally, you can verify the token on the backend
+    return true;
+  };
+
+  const signUpUser = async (userData) => {
+    try {
+      const response = await fetch('/auth/signup', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(userData),
+      });
+  
+      const result = await response.json();
+      if (response.ok) {
+        // Handle success (e.g., display a message telling the user to check their email)
+        console.log(result.message);
+      } else {
+        // Handle error
+        console.error(result.message);
+      }
+    } catch (error) {
+      console.error('Error during sign-up:', error);
+    }
+  };  
+  
+
     return (
         <div className="publisher-container">
             <div className="publisher-overlay">
@@ -312,7 +366,9 @@ const Publisher = () => {
                   <input type="password" placeholder="Confirm Password" required />
                 )}
                 
-                <button type="submit" className="submit-btn">
+                <button type="submit" className="submit-btn" onClick={
+                  signUpUser({ email: 'user@example.com', password: 'password123', name: 'John Doe' })
+                }>
                   {isSignUp ? 'Sign Up' : 'Log In'}
                 </button>
               </form>
@@ -322,13 +378,8 @@ const Publisher = () => {
             </div>
 
             <GoogleLogin
-                onSuccess={credentialResponse => {
-              const decoded = jwtDecode(credentialResponse.credential);
-              console.log(credentialResponse);
-              console.log(decoded);
-           }} onError={() => {
-          console.log('Login Failed');
-              }} 
+                onSuccess={handleGoogleLogin} 
+                onError={() => {console.log('Login Failed');}} 
             />;
 
             <button onClick={() => {googleLogout()}}> Sign out </button>

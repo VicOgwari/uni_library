@@ -8,15 +8,19 @@ const ProfilePage = ({ currentUser }) => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Mock fetch function to load user profile based on userId
+    // Fetch user data from MongoDB
     const fetchUserData = async (id) => {
-      // Fetch the user data from the backend using the userId
-      const user = await fetch(`/api/users/${id}`).then((res) => res.json());
-      setUserData(user);
+      try {
+        const response = await fetch(`/api/users/${id}`);
+        const user = await response.json();
+        setUserData(user);
 
-      // Check if the current user is following this user
-      if (currentUser.following.includes(id)) {
-        setIsFollowing(true);
+        // Check if the current user is following this user
+        if (currentUser.following.includes(id)) {
+          setIsFollowing(true);
+        }
+      } catch (error) {
+        console.error('Error fetching user data:', error);
       }
     };
 
@@ -25,18 +29,19 @@ const ProfilePage = ({ currentUser }) => {
     }
   }, [userId, currentUser]);
 
-  const handleFollow = () => {
-    // Logic to follow/unfollow user (API call)
-    if (isFollowing) {
-      // Unfollow user
-      fetch(`/api/users/${userId}/unfollow`, { method: 'POST' }).then(() => {
+  const handleFollow = async () => {
+    try {
+      if (isFollowing) {
+        // Unfollow the user
+        await fetch(`/api/users/${userId}/unfollow`, { method: 'POST' });
         setIsFollowing(false);
-      });
-    } else {
-      // Follow user
-      fetch(`/api/users/${userId}/follow`, { method: 'POST' }).then(() => {
+      } else {
+        // Follow the user
+        await fetch(`/api/users/${userId}/follow`, { method: 'POST' });
         setIsFollowing(true);
-      });
+      }
+    } catch (error) {
+      console.error('Error updating follow status:', error);
     }
   };
 
