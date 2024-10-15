@@ -1,0 +1,22 @@
+.upload-button {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background-color: rgba(46, 167, 82);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 60px;
+    height: 60px;
+    font-size: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 1000;
+    box-shadow: 0px, 4px, 8px rgba(0, 0, 0, 0.2);
+}
+
+.upload-button:hover {
+    background-color: rgb(34, 156, 71);
+}

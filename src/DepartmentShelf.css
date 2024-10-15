@@ -1,0 +1,72 @@
+.department-shelf {
+    margin: 20px 0;
+  }
+  
+  .documents-container {
+    display: flex;
+    overflow-x: auto;
+    flex-direction: row;
+    padding: 10px;
+    background-color: #f4f4f4;
+    border-radius: 10px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    gap: 15px;
+    height: 220px;
+  }
+  
+  
+  .document {
+    flex: 0 0 auto;
+    width: 150px;
+    height: 200px;
+    margin-right: 15px;
+    marker-start: 15px;
+    text-align: center;
+    background-color: rgb(225, 235, 247); /* Card background */
+    border-radius: 10px; /* Rounded corners */
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2); /* Floating effect */
+    padding: 10px; /* Space inside the card */
+    transition: transform 0.3s ease, box-shadow 0.3s ease; /* Smooth hover effect */
+  }
+  
+  .document:hover {
+    transform: translateY(-5px); /* Slight lift on hover */
+    box-shadow: 0 8
+  }
+  
+  .document img {
+    width: 100%;
+    height: 100px;
+    object-fit: cover;
+    border-radius: 5px;
+  }
+  
+  .document p {
+    margin-top: 8px;
+    font-size: 14px;
+  }
+  
+  .department-shelf {
+    margin: 10px 0;
+    background-color: #e0f7fa; 
+    border-radius: 10px;
+    padding: 15px; 
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2); 
+  }
+  
+  .department-shelf h2 {
+    color: #0a0a0a; 
+    font-size: 24px; 
+    margin-bottom: 10px; 
+  }
+
+  .department-shelf button {
+    top: 20px;
+    right: 20px;
+    background-color: #6200ea;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    padding: 10px, 20px;
+    cursor: pointer;
+  }

@@ -1,0 +1,59 @@
+/* Header.css */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 2rem;
+  background-color: #333;
+  color: rgb(57, 231, 133);
+  /* color: rgb(64, 215, 119); */
+}
+
+.title {
+  font-family: 'Georgia', serif; /* Custom font for the title */
+  font-size: 30px;
+}
+
+.navbar {
+  display: flex;
+}
+
+.nav-links {
+  list-style: none;
+  display: flex;
+  gap: 20px;
+}
+
+.nav-item {
+  position: relative;
+  padding: 10px;
+  border-radius: 8px;
+  transition: background-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.nav-item a {
+  text-decoration: none;
+  color: white;
+  font-family: 'Arial', sans-serif; /* Different font for the nav menu */
+  font-size: 18px;
+}
+
+.nav-item:hover {
+  background-color: #555;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+  color: #ddd;
+}
+
+.nav-item:hover a {
+  color: #ddd;
+}
+
+.nav-item a.active {
+  color: #d9c239;
+}
+.nav-item1 a.active {
+  color: #d92727;
+}
+.nav-item2 a.active {
+  color: #39d751;
+}
