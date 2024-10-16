@@ -11,7 +11,11 @@ const ProfilePage = ({ currentUser }) => {
     // Fetch user data from MongoDB
     const fetchUserData = async (id) => {
       try {
-        const response = await fetch(`/api/users/${id}`);
+        const response = await fetch(`/api/users/${id}`, {
+          headers: {
+            'Authorization': `Bearer ${currentUser.token}`, // Include Bearer token for authenticated requests
+          },
+        });
         const user = await response.json();
         setUserData(user);
 
@@ -31,14 +35,23 @@ const ProfilePage = ({ currentUser }) => {
 
   const handleFollow = async () => {
     try {
-      if (isFollowing) {
-        // Unfollow the user
-        await fetch(`/api/users/${userId}/unfollow`, { method: 'POST' });
-        setIsFollowing(false);
+      const url = isFollowing
+        ? `/api/users/${userId}/unfollow`
+        : `/api/users/${userId}/follow`;
+
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${currentUser.token}`, // Include Bearer token for authenticated requests
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (response.ok) {
+        setIsFollowing(!isFollowing); // Toggle follow state
       } else {
-        // Follow the user
-        await fetch(`/api/users/${userId}/follow`, { method: 'POST' });
-        setIsFollowing(true);
+        const errorData = await response.json();
+        console.error('Error updating follow status:', errorData.message);
       }
     } catch (error) {
       console.error('Error updating follow status:', error);
@@ -52,10 +65,10 @@ const ProfilePage = ({ currentUser }) => {
   return (
     <div>
       <div className="profile-header" style={{ display: 'flex', alignItems: 'center', padding: '20px' }}>
-        <img 
-          src={userData.profileImage || "https://via.placeholder.com/150"} 
-          alt="Profile" 
-          style={{ borderRadius: '50%', width: '150px', height: '150px', marginRight: '20px' }} 
+        <img
+          src={userData.profileImage || "https://via.placeholder.com/150"}
+          alt="Profile"
+          style={{ borderRadius: '50%', width: '150px', height: '150px', marginRight: '20px' }}
         />
         <div>
           <h2>{userData.name}</h2>

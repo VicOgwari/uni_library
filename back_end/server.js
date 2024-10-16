@@ -6,6 +6,8 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer')
 const cors = require('cors')
+const { Document } = require('../src/Schema/DocumentSchema'); // Adjust the path as necessary
+
 // const router = express.Router();
 const app = express();
 app.use(cors())
@@ -18,49 +20,90 @@ mongoose.connect('mongodb://localhost:27017/document-upload',
    console.error(err);
  });
 
-// Set up GridFS for file storage
-let gfs;
+
+ const mongoose = require('mongoose');
+
+
+
 mongoose.connection.once('open', () => {
   gfs = new GridFSBucket(mongoose.connection.db, {
     bucketName: 'documents'
   });
 });
 
-
-// Multer storage engine
+// Setup Multer to store files in memory
 const storage = multer.memoryStorage();
 const upload = multer({ storage });
+
+// Create a GridFS bucket for storing files in MongoDB
+const gfs = new GridFSBucket(mongoose.connection.db, { bucketName: 'documents' });
+
 // POST route for uploading documents
 app.post('/api/upload', upload.single('file-input'), (req, res) => {
+  const { description, title, authorId, authorName, backgroundColor } = req.body;
+
+  if (!req.file || !description || !title || !authorId || !authorName) {
+    return res.status(400).send('File, description, title, authorId, and authorName are required.');
+  }
+
+  // Start the GridFS upload stream
+  const uploadStream = gfs.openUploadStream(req.file.originalname, {
+    contentType: req.file.mimetype,
+    metadata: { description }
+  });
+
+  // Pipe the file data from the buffer to GridFS
+  uploadStream.end(req.file.buffer);
+
+  // Handle the 'finish' event when the file has been successfully stored
+  uploadStream.on('finish', async (file) => {
+    try {
+      // Construct the file URL for accessing the document later
+      const fileUrl = `/api/documents/${file._id}`;
+
+      // Create a new document in the Document collection
+      const newDocument = new Document({
+        title,
+        authorId,
+        authorName,
+        image: '', // You can set this later if needed
+        fileUrl, // URL to the uploaded document in GridFS
+        backgroundColor, // Color chosen by the publisher
+        uploadedAt: new Date(),
+        comments: [], // Empty comments initially
+        contributions: [], // Empty contributions initially
+      });
+
+      // Save the document metadata to MongoDB
+      await newDocument.save();
+
+      res.status(200).send('Document uploaded and metadata saved successfully');
+    } catch (err) {
+      console.error('Error saving document metadata:', err);
+      res.status(500).send('Error saving document metadata.');
+    }
+  });
+
+  // Handle errors in file upload
+  uploadStream.on('error', (err) => {
+    console.error('Error uploading document:', err);
+    res.status(500).send('Error uploading document.');
+  });
+});
+
+
+app.get('/api/documents/:id', (req, res) => {
+  const documentId = new mongoose.Types.ObjectId(req.params.id);
   
-    const { description } = req.body;
-    if (!req.file || !description) {
-      return res.status(400).send('File and description are required.');
+  gfs.find({ _id: documentId }).toArray((err, files) => {
+    if (!files || files.length === 0) {
+      return res.status(404).json({ error: 'No document found' });
     }
 
-    console.log('req.file:', req.file);
-    console.log('req.body.description:', req.body.description);
-    res.sendStatus(200)
-
-  
-    // Store file in GridFS
-    const uploadStream = gfs.openUploadStream(req.file.originalname, {
-      contentType: req.file.mimetype,
-      metadata: { description }
-    });
-  
-    
-    // uploadStream.end(req.file.buffer);
-  
-    uploadStream.on('finish', () => {
-      res.status(200).send('Document uploaded successfully');
-    }); 
-  
-    uploadStream.on('error', (err) => {
-      console.log('Error loading document: ', err)
-      res.status(500).send('Error uploading document');
-    });
+    gfs.openDownloadStream(documentId).pipe(res);
   });
+});
+
 
 
   const upload1 = multer({dest: "uploads/"})

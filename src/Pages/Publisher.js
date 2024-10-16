@@ -14,6 +14,7 @@ const Publisher = () => {
   const [selectedDepartment, setSelectedDepartment] = useState('');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [checkToken, setCheckToken] = useState(false);
   const [isSignUp, setIsSignUp] = useState(true); // Toggle between Sign Up and Login
 
 
@@ -270,7 +271,7 @@ const Publisher = () => {
   
       const result = await response.json();
       if (response.ok) {
-        // Handle success (e.g., display a message telling the user to check their email)
+        setCheckToken(true);
         console.log(result.message);
       } else {
         // Handle error
@@ -291,8 +292,8 @@ const Publisher = () => {
                     and research papers. Your contributions will not only support the learning of future students and researchers but also help in the global effort of forest conservation.
                 </p>
                 <button className="publish-button" 
-                onClick={() => document.getElementById('file-input').click()}
-                // onClick={openModal}
+                // onClick={() => document.getElementById('file-input').click()}
+                onClick={openModal}
                 >Start Publishing</button>
                 <input
                     id='file-input'
@@ -366,9 +367,18 @@ const Publisher = () => {
                   <input type="password" placeholder="Confirm Password" required />
                 )}
                 
-                <button type="submit" className="submit-btn" onClick={
-                  signUpUser({ email: 'user@example.com', password: 'password123', name: 'John Doe' })
-                }>
+                {checkToken && (
+                  <p 
+                  // onClick={() => setIsSignUp(!isSignUp)}
+                   className="token-text"> Verification link sent to the email address provided above.
+                  </p>
+                )}
+                
+                <button type="submit" className="submit-btn" 
+                // onClick={
+                //   signUpUser({ email: 'user@example.com', password: 'password123', name: 'John Doe' })
+                // }
+                >
                   {isSignUp ? 'Sign Up' : 'Log In'}
                 </button>
               </form>
@@ -380,9 +390,9 @@ const Publisher = () => {
             <GoogleLogin
                 onSuccess={handleGoogleLogin} 
                 onError={() => {console.log('Login Failed');}} 
-            />;
+            />
 
-            <button onClick={() => {googleLogout()}}> Sign out </button>
+            {/* <button onClick={() => {googleLogout()}}> Sign out </button> */}
 
             <button
               onClick={handleTwitter}

@@ -20,10 +20,15 @@ const DocumentCard = ({ document, backgroundColor }) => {
     transition: 'transform 0.3s ease, box-shadow 0.3s ease', // Smooth transition effects
   };
 
+  const openDocument = () => {
+    window.open(`/document/${document.id}`, '_blank');
+  };
+
   return (
     <div
       className="document"
       style={cardStyle}
+      onClick={openDocument}
       onMouseEnter={() => setHovered(true)} // Set hovered to true on mouse enter
       onMouseLeave={() => setHovered(false)} // Set hovered to false on mouse leave
     >

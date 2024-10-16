@@ -5,6 +5,10 @@ const bcrypt = require('bcrypt');
 const nodemailer = require('nodemailer');
 const { OAuth2Client } = require('google-auth-library');
 const cookieParser = require('cookie-parser');
+const authenticateUser = require('../src/Middleware/authenticateUser');
+const { Document } = require('../src/Schema/DocumentSchema'); // Adjust the path as necessary
+
+
 
 const app = express();
 app.use(express.json());
@@ -57,11 +61,11 @@ app.post('/auth/signup', async (req, res) => {
       );
   
       // Verification URL
-      const verificationUrl = `http://your-domain.com/verify-email/${emailToken}`;
+      const verificationUrl = `http://green-books.com/verify-email/${emailToken}`;
   
       // Send verification email
       const mailOptions = {
-        from: 'your-email@gmail.com',
+        from: 'ovogwari@gmail.com',
         to: newUser.email,
         subject: 'Verify your email',
         text: `Click this link to verify your email: ${verificationUrl}`,
@@ -78,7 +82,7 @@ app.post('/auth/signup', async (req, res) => {
     }
   });
 
-  app.get('/verify-email/:token', async (req, res) => {
+app.get('/verify-email/:token', async (req, res) => {
     const { token } = req.params;
   
     try {
@@ -133,7 +137,7 @@ const userSchema = new mongoose.Schema({
   }, { timestamps: true });
   
   
-  const User = mongoose.model('User', userSchema);
+const User = mongoose.model('User', userSchema);
   
 
 // Route to handle Google Sign-In
@@ -160,7 +164,7 @@ app.post('/auth/google', async (req, res) => {
     }
 
     // Generate JWT token for the user
-    const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, { expiresIn: '1h' });
+    const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '1h' });
 
     // Set JWT token in a cookie (or use localStorage on the client-side)
     res.cookie('token', token, { httpOnly: true, secure: process.env.NODE_ENV === 'production' });
@@ -187,12 +191,12 @@ app.post('/auth/login', async (req, res) => {
       }
   
       // Create and return JWT or session
-      const token = jwt.sign({ userId: user._id }, 'your_jwt_secret');
+      const token = jwt.sign({ userId: user._id }, JWT_SECRET);
       res.json({ token });
     } catch (error) {
       res.status(500).json({ message: 'Error logging in', error });
     }
-  });
+});
   
 
 // Route to verify session
@@ -211,34 +215,83 @@ app.get('/auth/verify', (req, res) => {
   }
 });
 
-app.post('/api/users/:id/follow', async (req, res) => {
-    const currentUserId = req.user._id; // Assume you have middleware to decode JWT and attach the user to `req`
-    const targetUserId = req.params.id;
+// app.post('/api/users/:id/follow', async (req, res) => {
+//     const currentUserId = req.user._id; 
+//     // Assume you have middleware to decode JWT and attach the user to `req`
+//     const targetUserId = req.params.id;
   
-    if (currentUserId === targetUserId) {
-      return res.status(400).json({ message: 'Cannot follow self' });
-    }
+//     if (currentUserId === targetUserId) {
+//       return res.status(400).json({ message: "Can't follow self." });
+//     }
   
-    try {
-      const user = await User.findById(currentUserId);
-      const targetUser = await User.findById(targetUserId);
+//     try {
+//       const user = await User.findById(currentUserId);
+//       const targetUser = await User.findById(targetUserId);
   
-      if (user.following.includes(targetUserId)) {
-        return res.status(400).json({ message: 'You are already following this user' });
-      }
+//       if (user.following.includes(targetUserId)) {
+//         return res.status(400).json({ message: 'You are already following this user' });
+//       }
   
-      user.following.push(targetUserId);
-      targetUser.followers.push(currentUserId);
+//       user.following.push(targetUserId);
+//       targetUser.followers.push(currentUserId);
   
-      await user.save();
-      await targetUser.save();
+//       await user.save();
+//       await targetUser.save();
   
-      res.json({ message: 'User followed successfully' });
-    } catch (error) {
-      res.status(500).json({ message: 'Error following user', error });
-    }
-  });
+//       res.json({ message: 'User followed successfully' });
+//     } catch (error) {
+//       res.status(500).json({ message: 'Error following user', error });
+//     }
+// });
+
+app.post('/api/users/:id/follow', authenticateUser, async (req, res) => {
+  const userIdToFollow = req.params.id;
+  const currentUser = req.user;
+
+  // Add the follow request
+  const userToFollow = await User.findById(userIdToFollow);
+
+  if (!userToFollow.followers.includes(currentUser._id)) {
+    userToFollow.followers.push(currentUser._id);
+    await userToFollow.save();
+  }
+
+  if (!currentUser.following.includes(userToFollow._id)) {
+    currentUser.following.push(userToFollow._id);
+    await currentUser.save();
+  }
+
+  return res.status(200).send('Follow request sent.');
+});
+
   
+app.post('/api/documents/:id/support', authenticateUser, async (req, res) => {
+  const { id } = req.params;
+  const user = req.user; // The authenticated user
+
+  // Get the document by id
+  const document = await Document.findById(id);
+
+  // Check if the user is the publisher
+  if (document.publisher.equals(user._id)) {
+    // Directly allow publishing
+    document.supportingDocuments.push({ file: req.file, addedBy: user._id, addedAt: new Date() });
+    await document.save();
+    return res.status(200).send('Supporting document added.');
+  }
+
+  // Check if the user has permission to add (mutual follow check)
+  const publisher = await User.findById(document.publisher);
+
+  if (publisher.followers.includes(user._id) && user.followers.includes(publisher._id)) {
+    document.supportingDocuments.push({ file: req.file, addedBy: user._id, addedAt: new Date() });
+    await document.save();
+    return res.status(200).send('Supporting document added.');
+  }
+
+  return res.status(403).send('Permission denied.');
+});
+
 app.post('/api/users/:id/unfollow', async (req, res) => {
     const currentUserId = req.user._id;
     const targetUserId = req.params.id;
@@ -261,7 +314,7 @@ app.post('/api/users/:id/unfollow', async (req, res) => {
     } catch (error) {
       res.status(500).json({ message: 'Error unfollowing user', error });
     }
-  });
+});
   
 app.post('/auth/resend-verification', async (req, res) => {
     const { email } = req.body;
@@ -303,7 +356,59 @@ app.post('/auth/resend-verification', async (req, res) => {
     } catch (error) {
       res.status(500).json({ message: 'Error resending verification email', error });
     }
-  });
+});
+
+// Add new comment
+app.post('/api/documents/:documentId/comments', authenticateUser, async (req, res) => {
+  const { documentId } = req.params;
+  const { text } = req.body;
+
+  try {
+    const document = await Document.findById(documentId);
+    if (!document) return res.status(404).json({ message: 'Document not found' });
+
+    const newComment = {
+      text,
+      author: req.user._id, // The user making the comment
+      replies: []
+    };
+
+    document.comments.push(newComment);
+    document.commentsCount += 1; // Increment comments count
+    await document.save();
+
+    res.status(201).json({ message: 'Comment added', document });
+  } catch (error) {
+    res.status(500).json({ message: 'Error adding comment', error });
+  }
+});
+
+// Add reply to a comment
+app.post('/api/documents/:documentId/comments/:commentId/reply', authenticateUser, async (req, res) => {
+  const { documentId, commentId } = req.params;
+  const { text } = req.body;
+
+  try {
+    const document = await Document.findById(documentId);
+    if (!document) return res.status(404).json({ message: 'Document not found' });
+
+    const comment = document.comments.id(commentId);
+    if (!comment) return res.status(404).json({ message: 'Comment not found' });
+
+    const newReply = {
+      text,
+      author: req.user._id
+    };
+
+    comment.replies.push(newReply);
+    await document.save();
+
+    res.status(201).json({ message: 'Reply added', document });
+  } catch (error) {
+    res.status(500).json({ message: 'Error adding reply', error });
+  }
+});
+
   
 
 // Start the server

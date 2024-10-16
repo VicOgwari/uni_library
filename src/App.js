@@ -12,7 +12,7 @@ import { Routes, Route } from "react-router-dom"
 import Studio from "./Pages/Studio"
 import SignIn from "./Pages/SignIn"
 import Home from "./Home"
-import DocumentViewer from "./DocumentViewer"
+import DocumentViewer from "./Pages/DocumentViewer"
 import Library from "./Pages/Library"
 import ProfilePage from "./Pages/ProfilePage"
 import BlogCanvas from "./Pages/BlogCanvas"
@@ -99,12 +99,13 @@ function App() {
       <Header/>
       {/* <LectureRecording/> */}
       <Routes>
-          <Route exact path="/" element={<ProfilePage />} />
+          <Route exact path="/" element={<Home />} />
           <Route path="/library" element={<Library/>} />
           <Route path="/studio" element={<Studio />} />
           <Route path="/publisher" element={<Publisher />} />
           <Route path="/departmentShelf/:school" element={<DepartmentShelf />} />
           <Route path="/lecture/:title" element = {<LectureRecording/>} />
+          <Route path="/document/:docId" element = {<DocumentViewer/>} />
           <Route path="/profile/:userId" element={<ProfilePage currentUser={"currentUser"} />} />
 
       </Routes>
