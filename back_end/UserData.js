@@ -1,7 +1,9 @@
+// require('dotenv').config();
 const express = require('express');
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
+const cors = require('cors');
 const nodemailer = require('nodemailer');
 const { OAuth2Client } = require('google-auth-library');
 const cookieParser = require('cookie-parser');
@@ -13,6 +15,17 @@ const { Document } = require('../src/Schema/DocumentSchema'); // Adjust the path
 const app = express();
 app.use(express.json());
 app.use(cookieParser());
+
+// Allow CORS from http://localhost:3000
+app.use(cors({
+  origin: 'http://localhost:3000', // Only allow this origin
+  methods: ['GET', 'POST', 'PUT', 'DELETE'],  // Allow specific HTTP methods
+  allowedHeaders: ['Content-Type', 'Authorization'],  // Allow specific headers
+  credentials: true,
+}));
+
+// Or enable CORS for all origins (development only, not recommended for production)
+app.use(cors());
 
 // Initialize Google OAuth2 Client
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
@@ -82,6 +95,52 @@ app.post('/auth/signup', async (req, res) => {
     }
   });
 
+app.post('/auth/google', async (req, res) => {
+    const { credential } = req.body;
+  
+    try {
+      // Verify the Google token
+      const decodedToken = jwt.decode(credential);
+      const { email, name, email_verified, sub: googleId, picture } = decodedToken;
+  
+      console.log(decodedToken)
+
+      // Check if email is verified by Google
+      if (!email_verified) {
+        return res.status(400).json({ message: 'Google email is not verified' });
+      }
+  
+      // Check if the user already exists in the database
+      let user = await User.findOne({ email });
+      if (!user) {
+        // If the user doesn't exist, create a new one
+        user = new User({
+          email,
+          name,
+          googleId, // Store Google ID
+          isVerified: true, // Automatically mark as verified since it's via Google
+          picture
+        });
+  
+        await user.save();
+      }
+  
+      // If the user exists, log them in (generate a token)
+      const token = jwt.sign(
+        { userId: user._id, email: user.email },
+        "133b73695475d925ca711d486eec24754e36391b614d8586ccafeede20699c672cdc06ed4dfe2328dbec05dd58567422065a2e14478eb9f0001d3c866bd46a300411cfda5bce6d8c599d45c5745155bb205d2277bbad1c3e2442eca3fc26c96cf811e94ee82dc0c11f3f18f332079f0b9284b6cb3dbd6a7e4ee6e2affb9e425123db16e90685f32bc79e8470e9a429ec1a347e6ac5648b41c7477ec0748282965c91378ccc9bde4681ec8e83092761cefc0de3be2cb5a8947590fea9faadf1a45d78f1ddb495c86c8f292e7ac9e60ec7d1a999d92a771c23ceae0ad04b8cbe7906c3aa6f520b7317f715e280e7cc6ef198238f42717332c1f89550232e8c3c20",
+        { expiresIn: '1h' }
+      );
+  
+      // Send the token back to the frontend
+      res.status(200).json({ token, message: 'Google login successful' });
+  
+    } catch (error) {
+      console.error('Error during Google sign-in:', error);
+      res.status(500).json({ message: 'Error during Google sign-in', error });
+    }
+  });
+
 app.get('/verify-email/:token', async (req, res) => {
     const { token } = req.params;
   
@@ -118,7 +177,7 @@ const userSchema = new mongoose.Schema({
     // General user information
     name: { type: String, required: true },
     email: { type: String, required: true, unique: true },
-    profileImage: { type: String }, // Profile picture, if available
+    picture: { type: String, default: "" }, // Profile image URL
     bio: { type: String, default: 'No bio available' },
     isVerified: { type: Boolean, default: false },
     location: { type: String, default: 'Not available' },
@@ -134,11 +193,27 @@ const userSchema = new mongoose.Schema({
     // Social information
     followers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     following: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+
+    contributions: [
+      {
+        date: { type: Date },
+        count: { type: Number },
+        documentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Document' }, // Optional
+      },
+    ], // Contribution tracker data
+    recentActivity: [{
+      title: { type: String, required: true },
+      type: {type: String, require: true},
+      documentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Document', required: true },
+      fileUrl: { type: String, required: true },
+      uploadedAt: { type: Date, default: Date.now },
+    }], //
   }, { timestamps: true });
   
   
 const User = mongoose.model('User', userSchema);
   
+
 
 // Route to handle Google Sign-In
 app.post('/auth/google', async (req, res) => {
@@ -215,34 +290,27 @@ app.get('/auth/verify', (req, res) => {
   }
 });
 
-// app.post('/api/users/:id/follow', async (req, res) => {
-//     const currentUserId = req.user._id; 
-//     // Assume you have middleware to decode JWT and attach the user to `req`
-//     const targetUserId = req.params.id;
-  
-//     if (currentUserId === targetUserId) {
-//       return res.status(400).json({ message: "Can't follow self." });
-//     }
-  
-//     try {
-//       const user = await User.findById(currentUserId);
-//       const targetUser = await User.findById(targetUserId);
-  
-//       if (user.following.includes(targetUserId)) {
-//         return res.status(400).json({ message: 'You are already following this user' });
-//       }
-  
-//       user.following.push(targetUserId);
-//       targetUser.followers.push(currentUserId);
-  
-//       await user.save();
-//       await targetUser.save();
-  
-//       res.json({ message: 'User followed successfully' });
-//     } catch (error) {
-//       res.status(500).json({ message: 'Error following user', error });
-//     }
-// });
+
+// GET route to fetch a user by ID
+app.get('/api/users/:id', async (req, res) => {
+  const userId = req.params.id;
+
+  try {
+    // Fetch the user from MongoDB by ID
+    const user = await User.findById(userId).select('-password'); // Exclude password field
+
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    // Send user data as response
+    res.json(user);
+  } catch (error) {
+    console.error('Error fetching user:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 
 app.post('/api/users/:id/follow', authenticateUser, async (req, res) => {
   const userIdToFollow = req.params.id;
@@ -316,6 +384,24 @@ app.post('/api/users/:id/unfollow', async (req, res) => {
     }
 });
   
+// Get user's contributions (documents, videos, and blog posts)
+app.get('/api/user/:userId/contributions', async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    const documents = await Document.find({ authorId: userId });
+
+    // const videos = await Video.find({ authorId: userId });
+    // const blogPosts = await BlogPost.find({ authorId: userId });
+
+    // Send data back to the frontend
+    res.status(200).json({ documents, videos, blogPosts });
+  } catch (err) {
+    console.error('Error fetching contributions:', err);
+    res.status(500).send('Error fetching contributions.');
+  }
+});
+
 app.post('/auth/resend-verification', async (req, res) => {
     const { email } = req.body;
   

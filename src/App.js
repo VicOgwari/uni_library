@@ -1,7 +1,7 @@
 import Header from "./Header"
 import Footer from "./Footer"
 import Content from "./Content"
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import DocumentItem from "./DocumentItem"
 import SelectableBox from "./SelectableBox"
 import NavBar from "./NavBar"
@@ -10,29 +10,31 @@ import DocumentUpload from "./DocumentUpload"
 import DocUploader from "./Training/DocUploader"
 import { Routes, Route } from "react-router-dom"
 import Studio from "./Pages/Studio"
+import DocumentView from "./Pages/DocumentView"
 import SignIn from "./Pages/SignIn"
 import Home from "./Home"
 import DocumentViewer from "./Pages/DocumentViewer"
 import Library from "./Pages/Library"
 import ProfilePage from "./Pages/ProfilePage"
 import BlogCanvas from "./Pages/BlogCanvas"
-import LectureRecording from "./LectureRecording"
+import LectureRecording from "./Pages/LectureRecording"
 import Publisher from "./Pages/Publisher"
 import TwitterLogin from "./Pages/TwitterLogin"
 import RetrieveDocuments from "./Pages/RetrieveDocuments"
 import SignUp from "./Auth/SignUp"
 import SignIn1 from "./Auth/SignIn"
 import DocSorting from "./Pages/DocSorting"
+import axios from "axios"
+import { jwtDecode } from "jwt-decode"
+// const jwt = require('jsonwebtoken');
+// require('dotenv').config()
 
 
 function App() {
 
-  const [name, setName] = useState("Yorrez")
-
   const handleNameChange = () => {
     const names = ["Victor", "Michelle", "Abigael", "Evans"]
     const rand = Math.floor(Math.random() * 4)
-    setName(names[rand])
   }
 
   const handleClick1 = () => {
@@ -102,52 +104,13 @@ function App() {
           <Route exact path="/" element={<Home />} />
           <Route path="/library" element={<Library/>} />
           <Route path="/studio" element={<Studio />} />
-          <Route path="/publisher" element={<Publisher />} />
+          <Route path="/publisher" element={<Publisher/>} />
+          <Route path="/profile" element={<ProfilePage />} />
           <Route path="/departmentShelf/:school" element={<DepartmentShelf />} />
           <Route path="/lecture/:title" element = {<LectureRecording/>} />
-          <Route path="/document/:docId" element = {<DocumentViewer/>} />
-          <Route path="/profile/:userId" element={<ProfilePage currentUser={"currentUser"} />} />
-
-      </Routes>
-
-     {/* <DocUploader/> */}
-     {/* <DocumentUpload/> */}
-
-     {/* <div className="department-shelves">
-      {
-        departments.map((dept, index) => (
-          <DepartmentShelf key={index} departmentName={dept.name} documents={dept.documents}/>
-        ))
-      }
-     </div> */}
-
-     {/* <div style={containerStyle}>
-      
-      <SelectableBox label1="Engineering" 
-        imageSrc="https://via.placeholder.com/250x250.png?text=Engineering" 
-      />
-      <SelectableBox label1="Business"
-        imageSrc="https://via.placeholder.com/250x250.png?text=Business" 
-      />
-      <SelectableBox label1="Economics"
-        imageSrc="https://via.placeholder.com/250x250.png?text=Economics" 
-      />
-      <SelectableBox label1="Pure & Applied Sciences"
-        imageSrc="https://via.placeholder.com/250x250.png?text=Sciences" 
-      />
-      <SelectableBox label1="Hospitality & Tourism"
-        imageSrc="https://via.placeholder.com/250x250.png?text=Hospitality" 
-      />
-      <SelectableBox label1="Education"
-        imageSrc="https://via.placeholder.com/250x250.png?text=Education" 
-      />
-      <SelectableBox label1="Humanities & Social Sciences"
-        imageSrc="https://via.placeholder.com/250x250.png?text=Humanities" 
-      />
-    
-     </div>
-       */}
-     
+          <Route path="/document/:id" element = {<DocumentViewer/>} />
+          <Route path="/profile/:userId" element={<ProfilePage/>} />
+      </Routes>     
 
      <Footer/>
     </div>

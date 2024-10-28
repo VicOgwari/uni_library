@@ -6,11 +6,19 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer')
 const cors = require('cors')
+const { initializeApp, applicationDefault } = require('firebase-admin/app');
 const { Document } = require('../src/Schema/DocumentSchema'); // Adjust the path as necessary
 
-// const router = express.Router();
+// Initialize Firebase Admin SDK
+initializeApp({
+  credential: applicationDefault(), // Or use service account key
+  storageBucket: 'green-books-21d43.appspot.com' // Replace with your storage bucket URL
+});
+
+
 const app = express();
 app.use(cors())
+
 
 // MongoDB connection
 mongoose.connect('mongodb://localhost:27017/document-upload',
@@ -21,88 +29,75 @@ mongoose.connect('mongodb://localhost:27017/document-upload',
  });
 
 
- const mongoose = require('mongoose');
 
-
-
-mongoose.connection.once('open', () => {
-  gfs = new GridFSBucket(mongoose.connection.db, {
-    bucketName: 'documents'
-  });
-});
 
 // Setup Multer to store files in memory
 const storage = multer.memoryStorage();
 const upload = multer({ storage });
 
-// Create a GridFS bucket for storing files in MongoDB
-const gfs = new GridFSBucket(mongoose.connection.db, { bucketName: 'documents' });
 
 // POST route for uploading documents
-app.post('/api/upload', upload.single('file-input'), (req, res) => {
-  const { description, title, authorId, authorName, backgroundColor } = req.body;
+// Backend route (e.g., in Express.js)
+app.post('/api/documents', async (req, res) => {
+  const { title, description, publisherId, fileUrl, school, department, levels, isTestPaper, isCourseContent } = req.body;
 
-  if (!req.file || !description || !title || !authorId || !authorName) {
-    return res.status(400).send('File, description, title, authorId, and authorName are required.');
+  try {
+    const newDocument = new Document({
+      title,
+      description,
+      publisherId,
+      fileUrl,
+      school,
+      department,
+      levels,
+      isTestPaper,
+      isCourseContent
+    });
+
+    await newDocument.save();
+    res.status(201).send('Document metadata saved successfully');
+  } catch (error) {
+    console.error('Error saving document metadata:', error);
+    res.status(500).send('Error saving document metadata');
+  }
+});
+
+// Endpoint to check for duplicate files by hash
+app.get('/api/check-duplicate', async (req, res) => {
+  const { fileHash } = req.query;
+
+  if (!fileHash) {
+    return res.status(400).json({ error: 'File hash is required' });
   }
 
-  // Start the GridFS upload stream
-  const uploadStream = gfs.openUploadStream(req.file.originalname, {
-    contentType: req.file.mimetype,
-    metadata: { description }
-  });
+  try {
+    // Search for a document with the same fileHash
+    const duplicate = await Document.findOne({ fileHash });
 
-  // Pipe the file data from the buffer to GridFS
-  uploadStream.end(req.file.buffer);
-
-  // Handle the 'finish' event when the file has been successfully stored
-  uploadStream.on('finish', async (file) => {
-    try {
-      // Construct the file URL for accessing the document later
-      const fileUrl = `/api/documents/${file._id}`;
-
-      // Create a new document in the Document collection
-      const newDocument = new Document({
-        title,
-        authorId,
-        authorName,
-        image: '', // You can set this later if needed
-        fileUrl, // URL to the uploaded document in GridFS
-        backgroundColor, // Color chosen by the publisher
-        uploadedAt: new Date(),
-        comments: [], // Empty comments initially
-        contributions: [], // Empty contributions initially
-      });
-
-      // Save the document metadata to MongoDB
-      await newDocument.save();
-
-      res.status(200).send('Document uploaded and metadata saved successfully');
-    } catch (err) {
-      console.error('Error saving document metadata:', err);
-      res.status(500).send('Error saving document metadata.');
+    // Respond with true if a duplicate is found, else false
+    if (duplicate) {
+      res.json(true);
+    } else {
+      res.json(false);
     }
-  });
-
-  // Handle errors in file upload
-  uploadStream.on('error', (err) => {
-    console.error('Error uploading document:', err);
-    res.status(500).send('Error uploading document.');
-  });
+  } catch (error) {
+    console.error('Error checking for duplicate file:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
 });
 
 
-app.get('/api/documents/:id', (req, res) => {
-  const documentId = new mongoose.Types.ObjectId(req.params.id);
+// app.get('/api/documents/:id', (req, res) => {
+//   const documentId = new mongoose.Types.ObjectId(req.params.id);
   
-  gfs.find({ _id: documentId }).toArray((err, files) => {
-    if (!files || files.length === 0) {
-      return res.status(404).json({ error: 'No document found' });
-    }
+//   gfs.find({ _id: documentId }).toArray((err, files) => {
+//     if (!files || files.length === 0) {
+//       return res.status(404).json({ error: 'No document found' });
+//     }
 
-    gfs.openDownloadStream(documentId).pipe(res);
-  });
-});
+//     gfs.openDownloadStream(documentId).pipe(res);
+//   });
+// });
 
 
 

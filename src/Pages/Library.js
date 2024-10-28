@@ -151,58 +151,58 @@ const Library = ({label1, imageSrc}) => {
 
       const schools = {
         "Agriculture & Enterprise Development": {
-          imageSrc: "https://via.placeholder.com/250x250.png?text=Agriculture"
+          imageSrc: "https://firebasestorage.googleapis.com/v0/b/green-books-21d43.appspot.com/o/Agriculuture.png?alt=media&token=b5d46e53-48d9-44e9-8d4d-a31d35ede1c2"
         },
         "Applied Human Sciences": {
-          imageSrc: "https://via.placeholder.com/250x250.png?text=Applied+Human+Sciences"
+          imageSrc: "https://firebasestorage.googleapis.com/v0/b/green-books-21d43.appspot.com/o/applied%20human%20sciences.png?alt=media&token=d1d75fc0-4adf-43a4-8159-919fcbe0c45c"
         },
         "Business": {
-          imageSrc: "https://via.placeholder.com/250x250.png?text=Business"
+          imageSrc: "https://firebasestorage.googleapis.com/v0/b/green-books-21d43.appspot.com/o/Business.png?alt=media&token=8ecb41b0-ff0e-48b9-95c1-fb6d20a63e78"
         },
         "Economics": {
-          imageSrc: "https://via.placeholder.com/250x250.png?text=Economics"
+          imageSrc: "https://firebasestorage.googleapis.com/v0/b/green-books-21d43.appspot.com/o/Economics.png?alt=media&token=3da2b8bf-28f3-4471-98e9-ac19643ced0e"
         },
         "Education": {
-          imageSrc: "https://via.placeholder.com/250x250.png?text=Education"
+          imageSrc: "https://firebasestorage.googleapis.com/v0/b/green-books-21d43.appspot.com/o/Education.png?alt=media&token=573939c5-57d6-44ff-8c0e-d40c91244d15"
         },
         "Engineering & Technology": {
-          imageSrc: "https://via.placeholder.com/250x250.png?text=Engineering"
+          imageSrc: "https://firebasestorage.googleapis.com/v0/b/green-books-21d43.appspot.com/o/Engineering%20and%20Technology.png?alt=media&token=ab05dc6f-d17c-4574-ad77-4e0773f1ef46"
         },
         "Environmental Studies": {
-          imageSrc: "https://via.placeholder.com/250x250.png?text=Environmental+Studies"
+          imageSrc: "https://firebasestorage.googleapis.com/v0/b/green-books-21d43.appspot.com/o/Environmental%20Studies.png?alt=media&token=8942bc3a-8499-4c08-afd4-da8ccf78980b"
         },
         "Hospitality & Tourism": {
-          imageSrc: "https://via.placeholder.com/250x250.png?text=Hospitality"
+          imageSrc: "https://firebasestorage.googleapis.com/v0/b/green-books-21d43.appspot.com/o/Hospitality%20and%20Tourism%20Management.png?alt=media&token=046f4125-d099-4b8f-929a-cc7c7ad29dcf"
         },
         "Humanities & Social Sciences": {
-          imageSrc: "https://via.placeholder.com/250x250.png?text=Humanities"
+          imageSrc: "https://firebasestorage.googleapis.com/v0/b/green-books-21d43.appspot.com/o/Humanities%20%26%20Social%20Sciences.png?alt=media&token=decef3e6-892c-4173-8d86-8f58ed93cf0a"
         },
         "Law": {
-          imageSrc: "https://via.placeholder.com/250x250.png?text=Law"
+          imageSrc: "https://firebasestorage.googleapis.com/v0/b/green-books-21d43.appspot.com/o/Law.png?alt=media&token=c10ecce1-fb45-4641-bc62-4f441053bfcf"
         },
         "Medicine": {
-          imageSrc: "https://via.placeholder.com/250x250.png?text=Medicine"
+          imageSrc: "https://firebasestorage.googleapis.com/v0/b/green-books-21d43.appspot.com/o/Medicine.png?alt=media&token=99454dee-70d2-45c0-9337-133934a18ca5"
         },
         "Public Health": {
-          imageSrc: "https://via.placeholder.com/250x250.png?text=Public+Health"
+          imageSrc: "https://firebasestorage.googleapis.com/v0/b/green-books-21d43.appspot.com/o/Public%20Health.png?alt=media&token=b51b375e-06b9-451f-9090-d8801bd74506"
         },
         "Pure & Applied Sciences": {
-          imageSrc: "https://via.placeholder.com/250x250.png?text=Pure+%26+Applied+Sciences"
+          imageSrc: "https://firebasestorage.googleapis.com/v0/b/green-books-21d43.appspot.com/o/pure%20and%20applied%20science.webp?alt=media&token=e69a7678-fdb8-4e6d-8008-1408c3b48786"
         },
         "Visual & Performing Art": {
-          imageSrc: "https://via.placeholder.com/250x250.png?text=Visual+%26+Performing+Art"
+          imageSrc: "https://firebasestorage.googleapis.com/v0/b/green-books-21d43.appspot.com/o/Visual%20and%20Performing%20Arts.png?alt=media&token=d5cca70a-44ac-4c6d-affa-b5ebe1ba612d"
         },
         "Confucius Institute": {
-          imageSrc: "https://via.placeholder.com/250x250.png?text=Confucius+Institute"
+          imageSrc: "https://firebasestorage.googleapis.com/v0/b/green-books-21d43.appspot.com/o/Confucius%20Institute.png?alt=media&token=dd927ba4-4d33-4dfb-8b1f-133dcfaa36d2"
         },
         "Peace & Security Studies": {
-          imageSrc: "https://via.placeholder.com/250x250.png?text=Peace+%26+Security+Studies"
+          imageSrc: "https://firebasestorage.googleapis.com/v0/b/green-books-21d43.appspot.com/o/Peace%20and%20Security.png?alt=media&token=aa6361d5-92cb-42b3-bfe7-a976e7e12ece"
         },
         "Creative Arts, Film & Media Studies": {
-          imageSrc: "https://via.placeholder.com/250x250.png?text=Creative+Arts"
+          imageSrc: "https://firebasestorage.googleapis.com/v0/b/green-books-21d43.appspot.com/o/Film%20and%20Media%20studies.png?alt=media&token=2b5b1446-d97c-46a4-ba9b-1643da96be8c"
         },
         "Architecture": {
-          imageSrc: "https://via.placeholder.com/250x250.png?text=Architecture"
+          imageSrc: "https://firebasestorage.googleapis.com/v0/b/green-books-21d43.appspot.com/o/Architecture.png?alt=media&token=0baa0b3e-8298-4974-828c-d51cacc544ca"
         }
       };
       

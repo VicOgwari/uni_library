@@ -6,11 +6,13 @@
   padding: 1rem 2rem;
   background-color: #333;
   color: rgb(57, 231, 133);
-  /* color: rgb(64, 215, 119); */
+  position: sticky; /* Make the header sticky */
+  top: 0; /* Stick to the top */
+  z-index: 1000; /* Ensure it stays above other content */
 }
 
 .title {
-  font-family: 'Georgia', serif; /* Custom font for the title */
+  font-family: 'Georgia', serif;
   font-size: 30px;
 }
 
@@ -34,7 +36,7 @@
 .nav-item a {
   text-decoration: none;
   color: white;
-  font-family: 'Arial', sans-serif; /* Different font for the nav menu */
+  font-family: 'Arial', sans-serif;
   font-size: 18px;
 }
 
@@ -51,9 +53,16 @@
 .nav-item a.active {
   color: #d9c239;
 }
+
 .nav-item1 a.active {
   color: #d92727;
 }
+
 .nav-item2 a.active {
   color: #39d751;
+}
+
+/* New styling for profile item */
+.profile-item a.active {
+  color: #42a5f5; /* Customize the color when active */
 }

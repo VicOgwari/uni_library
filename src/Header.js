@@ -1,9 +1,21 @@
-// Header.js
-import React from 'react';
-import './Header.css'; // For styling
-import { NavLink } from 'react-router-dom'; // Use NavLink instead of Link
+import React, { useState, useEffect } from 'react';
+import './Header.css';
+import { NavLink } from 'react-router-dom';
 
 const Header = () => {
+  const [userName, setUserName] = useState(null);
+  const token = localStorage.getItem('userName');
+
+  
+  useEffect(() => {
+    if (token) {
+      setUserName(token);
+      
+    }else {
+      console.log('No token found in localStorage');
+    }
+  }, []);
+
   return (
     <header className="header">
       <div className="title">
@@ -29,6 +41,11 @@ const Header = () => {
           <li className="nav-item nav-item2">
             <NavLink to="/publisher" className={({ isActive }) => isActive ? "active" : ""}>
               Publisher
+            </NavLink>
+          </li>
+          <li className="nav-item profile-item">
+            <NavLink to="/profile" className={({ isActive }) => isActive ? "active" : ""}>
+              {userName ? userName : 'Sign up!'}
             </NavLink>
           </li>
         </ul>

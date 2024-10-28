@@ -2,6 +2,8 @@ import React from 'react';
 import './Home.css';
 
 const Home = () => {
+  console.log(localStorage.getItem('userName'));
+
   return (
     <div>
       {/* Hero section */}

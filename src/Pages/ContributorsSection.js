@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
 const ContributorsSection = ({ docId, document, user }) => {
   const [contributions, setContributions] = useState([
@@ -94,7 +94,12 @@ const ContributorsSection = ({ docId, document, user }) => {
         placeholder="Add a supporting document link..."
         style={{ width: '100%', marginTop: '10px', padding: '5px' }}
       />
-      <button onClick={handleContributionSubmit}>Submit Link</button>
+      
+    
+      <button 
+      onClick={handleContributionSubmit}>
+         Submit Link
+      </button>
 
       {/* Contribution: Upload supporting document */}
       {document.publisher._id === user._id || isMutualFollow ? (

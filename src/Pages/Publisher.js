@@ -1,31 +1,43 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import './Publisher.css';
-import { GoogleLogin } from '@react-oauth/google';
-import { googleLogout } from '@react-oauth/google';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faBook, faFileAlt, faLeaf } from '@fortawesome/free-solid-svg-icons';
 import { jwtDecode } from "jwt-decode";
 import Crud from '../Auth/Crud';
 import axios from 'axios';
+import SignIn from '../Auth/SignIn';
+import ProgressBar from '../ProgressBar';
+import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
+import { storage } from '../friebaseConfig';
 
 const Publisher = () => {
-  const [selectedFiles, setSelectedFiles] = useState([]);
   const [fileDetails, setFileDetails] = useState([]);
   const [showModal, setShowModal] = useState(false);
+  const [userId, setUserId] = useState('');
   const [selectedSchool, setSelectedSchool] = useState('');
   const [selectedDepartment, setSelectedDepartment] = useState('');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [checkToken, setCheckToken] = useState(false);
   const [isSignUp, setIsSignUp] = useState(true); // Toggle between Sign Up and Login
+  const [isSignedIn, setSignedIn] = useState(false)
+  const [selectedFiles, setSelectedFiles] = useState([]); // Array of selected files
+  const [uploadProgress, setUploadProgress] = useState([]); // Array to store progress for each file
+  const [completedFiles, setCompletedFiles] = useState([]); // Track dismissed files
 
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    if (token) {
+      setSignedIn(true)
+      const decoded = jwtDecode(token);
+      setUserId(decoded.userId);
+    }
+  }, [])
+
+
+  
 
   const levels = ['Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Masters', 'PhD'];
-  const schools = {
-    Business: ['A', 'B', 'C'],
-    Engineering: ['D', 'E', 'F', 'G'],
-    Medicine: [],
-    Law: [],
-    Economics: []
-  };
 
   const schoolToIndexMap = {
     "Agriculture & Enterprise Development": 0,
@@ -78,6 +90,7 @@ const Publisher = () => {
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx-icon.png',
     'application/vnd.ms-powerpoint': 'pptx-icon.png'
   };
+  
 
   const openModal = () => {
     setIsModalOpen(true);
@@ -91,25 +104,32 @@ const Publisher = () => {
     window.location.href = '/twitter/oauth2';
     }
 
-  const handleFileChange = (e) => {
-    const files = Array.from(e.target.files).filter(file => Object.keys(fileIcons).includes(file.type))
-    if(files.length > 0){
-        setSelectedFiles(files)
-        setFileDetails(files.map(() => ({
-            school: '',
-            department: '',
-            description: '',
-            levels: [],
-            isTestPaper: false,
-            isCourseContent: false,
-            publisher: ''
-        })))
-        setCurrentIndex(0)
-        setShowModal(true)
-    }else{
-        alert('Select a document (PDF or MS Office documents)')
+  const handleFileChange = async (e) => {
+    const files = Array.from(e.target.files).filter(file =>
+      Object.keys(fileIcons).includes(file.type)
+    );
+  
+    if (files.length > 0) {
+      const updatedFileDetails = await Promise.all(files.map(async (file) => {
+        const hash = await calculateFileHash(file); // Calculate file hash
+        return {
+          description: '',
+          levels: [],
+          isTestPaper: false,
+          isCourseContent: false,
+          fileHash: hash // Store file hash
+        };
+      }));
+  
+      setSelectedFiles(files);
+      setUploadProgress([]); // Reset progress on new selection
+      setFileDetails(updatedFileDetails); // Set file details with hashes included
+      setCurrentIndex(0); // Reset to first file
+      setShowModal(true);
+    } else {
+      alert('Only PDF and MS Office documents are allowed.');
     }
-  }
+  };
 
   const handleLevelChange = (e) => {
     const {value, checked} = e.target
@@ -230,57 +250,170 @@ const Publisher = () => {
     setCurrentIndex((prevIndex) => Math.min(prevIndex + 1, selectedFiles.length - 1))
   }
 
-  const handleGoogleLogin = async (credentialResponse) => {
-    const decoded = jwtDecode(credentialResponse.credential);
+  const handleUpload = (e) => {
+    e.preventDefault();
+    if (selectedFiles.length === 0 || !selectedSchool || !selectedDepartment) {
+      alert('Please select a school and a department.');
+      return;
+    }
+
+    if(fileDetails[currentIndex].description === "" || fileDetails[currentIndex].levels.length === 0){
+      alert('Fill in all sections.')
+      return;
+    }
+
+    selectedFiles.forEach((file, index) => {
+    const { fileHash } = fileDetails[index];
+      // Function to check MongoDB for existing files with the same hash
+    const checkDuplicate = async () => {
+      const response = await fetch(`http://localhost:3500/api/check-duplicate?fileHash=${fileHash}`);
+      if (!response.ok) {
+        const errorText = await response.text(); // Get the response as text
+        console.error('Error fetching duplicate check:', errorText);
+        throw new Error('Failed to check for duplicates');
+      }
+      
+      console.log('Res:', response);
+      const isDuplicate = await response.json();
+      return isDuplicate;
+    };
+
+    checkDuplicate().then(isDuplicate => {
+      if (!isDuplicate) {
+        // Proceed with upload if no duplicate is found
+        // Create a reference for the file inside "library-documents"
+        //const fileRef = ref(documentStorage, `library-documents/${file.name}`);
+        const storageRef = ref(storage, `library-document-uploads/${file.name}-${Date.now()}`);
+        const uploadTask = uploadBytesResumable(storageRef, file);
     
-    try {
-      // Send the Google credential to the backend for verification and user session creation
-      const response = await axios.post('http://localhost:5000/auth/google', {
-        credential: credentialResponse.credential,
-      });
-
-      if (response.data.success) {
-        // Store the JWT token in localStorage or as a cookie (for simplicity, using localStorage here)
-        localStorage.setItem('token', response.data.token);
-        console.log('User signed in successfully:', decoded);
+        uploadTask.on(
+          "state_changed",
+          (snapshot) => {
+            const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+            setUploadProgress((prevProgress) => {
+              const updatedProgress = [...prevProgress];
+              updatedProgress[index] = { fileName: file.name, progress: Math.round(progress) };
+              return updatedProgress;
+            });
+          },
+          (error) => {
+            console.error("Upload error:", error);
+            alert(`Failed to upload ${file.name}`);
+          },
+          async () => {
+            try {
+              const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+              saveMetadataToMongoDB(file, index, downloadURL, fileHash); // Save metadata once file is uploaded
+            } catch (error) {
+              console.error(`Error fetching download URL for ${file.name}:`, error);
+            }
+          },
+          
+        );
       } else {
-        console.error('Failed to sign in');
+        console.log(`Duplicate file detected for ${file.name}, skipping upload.`);
       }
-    } catch (error) {
-      console.error('Error during sign-in:', error);
-    }
+    });
+      
+
+
+    });
   };
 
-  const isLoggedIn = () => {
-    const token = localStorage.getItem('token');
-    if (!token) return false;
+  const handleDismiss = (fileName) => {
+    setCompletedFiles((prev) => [...prev, fileName]);
+  };
   
-    // Optionally, you can verify the token on the backend
-    return true;
-  };
-
-  const signUpUser = async (userData) => {
+  const saveMetadataToMongoDB = async (file, index, downloadURL, fileHash) => {
+    const formData = new FormData();
+    formData.append('files', file);
+    formData.append('title', file.name);
+    formData.append('publisherId', userId);
+    formData.append('fileHash', fileHash);
+    formData.append('description', fileDetails[index].description);
+    formData.append('levels', fileDetails[index].levels);
+    formData.append('isTestPaper', fileDetails[index].isTestPaper);
+    formData.append('isCourseContent', fileDetails[index].isCourseContent);
+    formData.append('school', selectedSchool);
+    formData.append('department', selectedDepartment);
+    formData.append('fileUrl', downloadURL); // Store download URL for later access
+  
     try {
-      const response = await fetch('/auth/signup', {
+      const response = await fetch('/api/documents', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(userData),
+        body: formData
       });
   
-      const result = await response.json();
       if (response.ok) {
-        setCheckToken(true);
-        console.log(result.message);
+        console.log(`${file.name} metadata saved successfully`);
+        alert('Documents uploaded successfully');
+        setSelectedFiles([]);
+        setFileDetails([]);
+        setSelectedSchool('');
+        setSelectedDepartment('');
+        setShowModal(false);
       } else {
-        // Handle error
-        console.error(result.message);
+        console.error(`Failed to save metadata for ${file.name}`);
       }
     } catch (error) {
-      console.error('Error during sign-up:', error);
+      console.error(`Error saving metadata for ${file.name}:`, error);
     }
-  };  
+  };
+  
+  
+  const calculateFileHash = async (file) => {
+    const arrayBuffer = await file.arrayBuffer();
+    const hashBuffer = await crypto.subtle.digest('SHA-256', arrayBuffer);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    return hashHex;
+  };
+ 
+
+  // Regular expression for email validation
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// const handleSubmitSignUp = (e) => {
+//   e.preventDefault();
+
+//   if (!emailRegex.test(email)) {
+//     console.error("Invalid email format.");
+//     alert("Invalid email format.")
+//     return;
+//   }
+
+//   if (isSignUp && password !== confirmPassword) {
+//     console.error("Passwords do not match.");
+//     alert("Passwords do not match.");
+//     return;
+//   }
+
+//   const userData = { email, password, name: 'John Doe' };
+//   signUpUser(userData);
+// };
+
+const signUpUser = async (userData) => {
+  try {
+    const response = await fetch('/auth/signup', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(userData),
+    });
+
+    const result = await response.json();
+    if (response.ok) {
+      setCheckToken(true);
+      console.log(result.message);
+    } else {
+      console.error(result.message);
+    }
+  } catch (error) {
+    console.error('Error during sign-up:', error);
+  }
+};
+ 
   
 
     return (
@@ -292,9 +425,8 @@ const Publisher = () => {
                     and research papers. Your contributions will not only support the learning of future students and researchers but also help in the global effort of forest conservation.
                 </p>
                 <button className="publish-button" 
-                // onClick={() => document.getElementById('file-input').click()}
-                onClick={openModal}
-                >Start Publishing</button>
+                onClick={isSignedIn ? () => document.getElementById('file-input').click() : openModal}
+                >Select your documents</button>
                 <input
                     id='file-input'
                     style={{display: 'none'}}
@@ -307,15 +439,15 @@ const Publisher = () => {
 
             <div className="publisher-features">
                 <div className="feature-box">
-                    <i className="feature-icon fas fa-book"></i>
+                    <FontAwesomeIcon icon={faBook} className='feature-icon' />
                     <p>Digitize Your Curriculum</p>
                 </div>
                 <div className="feature-box">
-                    <i className="feature-icon fas fa-leaf"></i>
+                    <FontAwesomeIcon icon={faLeaf} className='feature-icon' />
                     <p>Earn Carbon Footprints</p>
                 </div>
                 <div className="feature-box">
-                    <i className="feature-icon fas fa-file-alt"></i>
+                    <FontAwesomeIcon icon={faFileAlt} className='feature-icon' />
                     <p>Preserve Knowledge</p>
                 </div>
             </div>
@@ -351,65 +483,7 @@ const Publisher = () => {
       />
 
       {isModalOpen && (
-        <div className="modal">
-          <div className="modal-content">
-            <div className="modal-header">
-              <h2>{isSignUp ? 'Sign Up' : 'Log In'}</h2>
-              <span className="close-modal-btn" onClick={closeModal}>&times;</span>
-            </div>
-
-            <div className="modal-body">
-              <form>
-                <input type="email" placeholder="Email" required />
-                <input type="password" placeholder="Password" required />
-                
-                {isSignUp && (
-                  <input type="password" placeholder="Confirm Password" required />
-                )}
-                
-                {checkToken && (
-                  <p 
-                  // onClick={() => setIsSignUp(!isSignUp)}
-                   className="token-text"> Verification link sent to the email address provided above.
-                  </p>
-                )}
-                
-                <button type="submit" className="submit-btn" 
-                // onClick={
-                //   signUpUser({ email: 'user@example.com', password: 'password123', name: 'John Doe' })
-                // }
-                >
-                  {isSignUp ? 'Sign Up' : 'Log In'}
-                </button>
-              </form>
-              <p onClick={() => setIsSignUp(!isSignUp)} className="toggle-form">
-                {isSignUp ? 'Already have an account? Log In' : "Don't have an account? Sign Up"}
-              </p>
-            </div>
-
-            <GoogleLogin
-                onSuccess={handleGoogleLogin} 
-                onError={() => {console.log('Login Failed');}} 
-            />
-
-            {/* <button onClick={() => {googleLogout()}}> Sign out </button> */}
-
-            <button
-              onClick={handleTwitter}
-              style={{
-                backgroundColor: '#1DA1F2',  // Twitter's color
-                color: 'white',
-                padding: '10px 20px',
-                borderRadius: '4px',
-                border: 'none',
-                cursor: 'pointer',
-              }}
-            >
-               Sign in with Twitter
-            </button>
-
-          </div>
-        </div>
+        <SignIn/>
       )}
 
       {showModal && (
@@ -450,7 +524,7 @@ const Publisher = () => {
         </div>
             
 
-            <form onSubmit={handleSubmit}>
+            <form onSubmit={handleUpload}>
               <div className="form-group" style={{marginBottom: '25px'}}>
                 <h3 htmlFor="school-select" style={{color: 'white'}}>Select School:</h3>
                 <p style={{color: 'tomato'}}>Note: You can only publish in one school at a time. </p>
@@ -589,6 +663,18 @@ const Publisher = () => {
           </div>
         </div>
       )}
+
+      {uploadProgress
+        .filter(({ fileName }) => !completedFiles.includes(fileName)) // Show only files not dismissed
+        .map(({ fileName, progress }, index) => (
+          <ProgressBar
+            key={fileName}
+            fileName={fileName}
+            progress={progress}
+            onDismiss={() => handleDismiss(fileName)}
+          />
+      ))}
+
         </div>
     );
 };

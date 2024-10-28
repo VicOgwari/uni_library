@@ -3,17 +3,64 @@ import { useParams } from 'react-router-dom';
 import { Document, Page } from 'react-pdf'; // react-pdf for rendering PDF documents
 import { Tabs, Tab, Box } from '@mui/material'; // Material-UI for the tab navigation
 import { pdfjs } from 'react-pdf';
+import axios from 'axios';
 import CommentsSection from './CommentsSection';
 import ContributorsSection from './ContributorsSection';
+
 
 // Set up worker src globally
 pdfjs.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.js`;
 
 const DocumentViewer = () => {
-  const { docId } = useParams(); // Get document ID from the URL
+  const { id } = useParams(); // Get document ID from the URL
   const [numPages, setNumPages] = useState(null);
   const [pageNumber, setPageNumber] = useState(1); // Track current page number
   const [activeTab, setActiveTab] = useState(0); // 0 for Comments, 1 for Contributors
+  const [document, setDocument] = useState(null);
+  const [user, setUser] = useState(null);
+
+  // useEffect(() => {
+  //   // Fetch document data based on the documentId
+  //   const fetchDocument = async () => {
+  //     const response = await fetch(`/api/documents/${id}`);
+  //     const data = await response.json();
+  //     setDocument(data);
+  //   };
+
+  //   // Fetch current user data (from localStorage or API)
+  //   const currentUser = JSON.parse(localStorage.getItem('user'));
+  //   setUser(currentUser);
+
+  //   fetchDocument();
+  // }, [id]);
+
+
+  useEffect(() => {
+    const fetchDocument = async () => {
+      try {
+        const response = await axios.get(`/api/documents/${id}`);
+        setDocument(response.data);
+      } catch (error) {
+        console.error('Error fetching document:', error);
+      }
+    };
+
+    const fetchUserData = async (userId) => {
+      try {
+          const publisher = await axios.get(`http://localhost:5000/api/users/${userId}`);
+        setUser(publisher.data);
+  
+      } catch (error) {
+        console.error('Error fetching user data:', error);
+        if (error.message === 'No token found') {
+          // navigate('/signin'); // If there's no token, redirect to sign in
+        }
+      } 
+    };
+
+    fetchDocument();
+    fetchUserData(document.publisher);
+  }, [id]);
 
   const onDocumentLoadSuccess = ({ numPages }) => {
     setNumPages(numPages);
@@ -36,7 +83,7 @@ const DocumentViewer = () => {
       {/* Document viewer on the left */}
       <div style={{ flex: '3', padding: '20px', overflowY: 'scroll' }}>
         <Document
-          file={`/api/documents/${docId}`} // API call to fetch the document
+          file={document ? document : `http://www.placeholderdocument.com/fix-this-later`} // API call to fetch the document
           onLoadSuccess={onDocumentLoadSuccess}
         >
           <Page pageNumber={pageNumber} />
@@ -53,7 +100,7 @@ const DocumentViewer = () => {
 
         {/* Conditional rendering based on active tab */}
         {activeTab === 0 && <CommentsSection scrollToPage={scrollToPage} />}
-        {activeTab === 1 && <ContributorsSection docId={docId} />}
+        {activeTab === 1 && <ContributorsSection docId={id} document={document} user={user}/>}
       </div>
     </div>
   );

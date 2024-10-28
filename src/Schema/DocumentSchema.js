@@ -25,7 +25,7 @@ const DocumentSchema = new mongoose.Schema({
       type: String,
       required: true
     },
-    author: {
+    publisher: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
       required: true
@@ -51,6 +51,7 @@ const DocumentSchema = new mongoose.Schema({
       type: Boolean,
       default: false
     },
+    fileHash: { type: String, required: true, unique: true },
     // Metadata for contributors
     contributors: [
       {

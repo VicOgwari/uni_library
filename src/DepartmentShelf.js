@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import DocumentCard from './DocumentCard'
 import './DepartmentShelf.css';
 import { useState } from 'react';
+import VideoCard from './VideoCard';
 
 // Mapping school names to department list indices
 const schoolToIndexMap = {
@@ -77,18 +78,63 @@ const DepartmentShelf = () => {
       title: "Agricultural Economics",
       image: "https://via.placeholder.com/100x100.png?text=Agricultural+Economics",
       authorName: "John Doe",
-      authorId: "user123",
+      publisher: "user123",
       backgroundColor: "#f0e68c", // Example color
+      type: "book"
     },
     {
       title: "Farm Management",
       image: "https://via.placeholder.com/100x100.png?text=Farm+Management",
       authorName: "Jane Smith",
-      authorId: "user456",
+      publisher: "user456",
       backgroundColor: "#add8e6", // Example color
+      type: "book"
     },
     // Add more books...
   ];
+
+  const videos = [
+    { title: "Intro to Agribusiness", thumbnail: "https://via.placeholder.com/100x100.png?text=Agribusiness+Video", authorName: "Dr. Green", type: "video" },
+    { title: "Civil Engineering Basics", thumbnail: "https://via.placeholder.com/100x100.png?text=Civil+Eng+Video", authorName: "Eng. Brown", type: "video"}
+  ]
+
+  const combinedList = [...books, ...videos];
+
+// Step 2: Shuffle the combined list (Fisher-Yates algorithm)
+const shuffleArray = (array) => {
+  for (let i = array.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [array[i], array[j]] = [array[j], array[i]]; // Swap elements
+  }
+  return array;
+};
+
+const shuffledList = shuffleArray(combinedList);
+const renderItems = () => {
+  return shuffledList.map((item, index) => {
+    if (item.type === "book") {
+      return (
+        <DocumentCard 
+          key={index}
+          document={{
+            title: item.title,
+            image: item.image,
+            authorName: item.authorName,
+            authorId: item.authorId,
+            publisher: item.publisher
+          }}
+          backgroundColor={item.backgroundColor} // Color chosen by publisher
+        />
+      );
+    } else if (item.type === "video") {
+      return (
+        <VideoCard key={index} video={item} backgroundColor="#ffe6e6" />
+      );
+    }
+    return null; // Fallback
+  });
+};
+
   
 
   // Get the department list based on the school name
@@ -105,7 +151,8 @@ const DepartmentShelf = () => {
               <h3>{departmentName}</h3>
               <button>Add documents</button>
               <div className='documents-container'>
-              {books.map((book, index) => (
+              
+              {/* {books.map((book, index) => (
                 <DocumentCard 
                   key={index}
                   document={{
@@ -117,6 +164,11 @@ const DepartmentShelf = () => {
                   backgroundColor={book.backgroundColor} // Color chosen by publisher
                 />
               ))}
+
+              {videos.map((video, index) => (
+                <VideoCard key={index} video={video} backgroundColor="#ffe6e6" />
+              ))} */}
+              {renderItems()}
               </div>
             </div>
           ))

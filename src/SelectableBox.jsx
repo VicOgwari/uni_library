@@ -38,7 +38,7 @@ const SelectableBox = ({ label1, imageSrc }) => {
   };
 
   const imageStyle = {
-    width: '90%',
+    width: '100%',
     height: '80%',
     objectFit: 'cover',
   };
