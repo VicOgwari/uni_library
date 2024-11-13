@@ -13,7 +13,7 @@ const ContributorsSection = ({ docId, document, user }) => {
   useEffect(() => {
     const isFollowing =
       document.publisher.followers.includes(user._id) &&
-      user.followers.includes(document.publisher._id);
+      user.followers.includes(document.publisherId);
     setIsMutualFollow(isFollowing);
   }, [document, user]);
 
@@ -59,7 +59,7 @@ const ContributorsSection = ({ docId, document, user }) => {
   // Handle follow request to gain permission
   const followPublisher = async () => {
     try {
-      await fetch(`/api/users/${document.publisher._id}/follow`, {
+      await fetch(`/api/users/${document.publisherId}/follow`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${user.token}`
@@ -95,14 +95,13 @@ const ContributorsSection = ({ docId, document, user }) => {
         style={{ width: '100%', marginTop: '10px', padding: '5px' }}
       />
       
-    
       <button 
       onClick={handleContributionSubmit}>
          Submit Link
       </button>
 
       {/* Contribution: Upload supporting document */}
-      {document.publisher._id === user._id || isMutualFollow ? (
+      {document.publisherId === user._id || isMutualFollow ? (
         <>
           <input
             type="file"

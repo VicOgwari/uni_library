@@ -1,5 +1,8 @@
 // middleware/authenticateUser.js
 const jwt = require('jsonwebtoken');
+require('dotenv').config();
+
+
 
 const authenticateUser = (req, res, next) => {
   const authHeader = req.headers['authorization'];

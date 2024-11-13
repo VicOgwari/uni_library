@@ -182,6 +182,46 @@
   z-index: 999; /* Layer above other elements */
 }
 
+.progress-modal {
+  position: fixed;
+  bottom: 0;
+  right: 0;
+  width: 30%;
+  max-height: 60%; /* Set a max height for the modal */
+  background-color: rgba(0, 0, 0, 0.5); /* Semi-transparent background */
+  display: flex;
+  flex-direction: column;
+  align-items: center; /* Center content horizontally */
+  z-index: 999; /* Layer above other elements */
+  overflow-y: auto; /* Enable vertical scrolling */
+  padding: 20px; /* Optional: Add padding for better spacing */
+}
+
+.progress-content {
+  width: 100%;
+  max-height: 100%; /* Ensure it doesn't exceed modal height */
+  overflow-y: auto; /* Make inner content scrollable */
+}
+
+
+
+.modal-box {
+  width: 80%;
+  max-width: 400px;
+  background-color: #f9f9f9;
+  padding: 20px;
+  border-radius: 10px;
+  box-shadow: 0px 4px 20px rgba(0, 0, 0, 0.3);
+  text-align: center;
+  animation: fadeIn 0.3s ease-in-out;
+}
+
+.modal-title {
+  font-size: 20px;
+  margin-bottom: 15px;
+  color: #333;
+}
+
 .modal-content {
   background: #ffffff;
   max-height: 90%;
@@ -235,7 +275,9 @@
   grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); /* Auto adjust columns */
   gap: 10px; /* Space between items */
   margin-top: 10px;
-  margin-left: 20px;
+  margin-right: 20px;
+  align-content: center;
+  background-color: #c4c2c2;
 }
 
 .document-level-grid div {
@@ -251,6 +293,15 @@ input[type="checkbox"] {
 /* Styles for the form group */
 .form-group {
   margin-top: 10px;
+  display: flex;
+  margin-left: 40px;
+  flex-direction: column;
+  align-items: center;
+  align-content: center;
+}
+
+.form-group h3 {
+  color: #0e0e0e;
 }
 
 .form-group select {
@@ -261,10 +312,13 @@ input[type="checkbox"] {
   font-size: 16px;
 }
 
+
+
 /* Styles for the document type section */
 .document-type-section {
   margin-top: 10px;
   color: #000;
+  background-color: #c4c2c2;
 }
 
 .document-type-section div {
@@ -375,13 +429,24 @@ h4.document-preview-title {
 .modal-actions button[type="submit"]:hover {
   background-color: #218838;
 }
+.modal-actions button[type="button"]:hover {
+  background-color: #525352;
+}
 
 .modal-actions button:last-child {
+  background-color: #218838;
+  color: white;
+}
+.modal-actions button:last-child:hover {
+  background-color: #1d7931;
+  color: white;
+}
+.modal-actions button:first-child {
   background-color: #dc3545;
   color: white;
 }
 
-.modal-actions button:last-child:hover {
+.modal-actions button:first-child:hover {
   background-color: #c82333;
 }
 
@@ -492,4 +557,17 @@ input {
 
 .open-modal-btn:hover {
   background-color: #0056b3;
+}
+
+.compulsory-section, .optional-section {
+  margin-bottom: 20px;
+  width: 100%;
+}
+
+.compulsory-section h3, .optional-section h3 {
+  color: #0e0e0e; 
+}
+
+.optional-section h3 {
+  color: #0e0e0e; 
 }

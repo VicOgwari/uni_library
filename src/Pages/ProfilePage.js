@@ -15,6 +15,11 @@ const ProfilePage = () => {
   const [viewedUser, setViewedUser] = useState(null); // The user being viewed (based on userId)
   const [isFollowing, setIsFollowing] = useState(false);
   const [theToken, setTheToken] = useState(null);
+  const [userContent, setUserContent] = useState({
+    documents: [],
+    videos: [],
+    blogs: [],
+  });
   const [loading, setLoading] = useState(true); // Add loading state
   const navigate = useNavigate();
 
@@ -37,6 +42,7 @@ const ProfilePage = () => {
   
         
         // Fetch the viewed user based on userId param
+      if(userId){
         const viewedUserResponse = await axios.get(`http://localhost:5000/api/users/${userId}`, {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -44,10 +50,22 @@ const ProfilePage = () => {
         });
         setViewedUser(viewedUserResponse.data);
 
+
+
         // Check if the current user is following the viewed user
         if (currentUserResponse.data.following.includes(userId)) {
           setIsFollowing(true);
         }
+        //Fetch user content
+        try {
+          const response = await axios.get(`http://localhost:3500/api/users/${userId}/content`);
+          setUserContent(response.data); // Set the received content in state
+        } catch (error) {
+          console.error("Error fetching user content:", error);
+        } finally {
+          setLoading(false);
+        }
+      }
       } catch (error) {
         console.error('Error fetching user data:', error);
         if (error.message === 'No token found') {
@@ -57,6 +75,11 @@ const ProfilePage = () => {
         setLoading(false); // Stop loading when user data is fetched
       }
     };
+    const fetchUserContent = async () => {
+     
+    };
+
+    fetchUserContent();
 
     fetchUserData();
   }, [userId, navigate]); // Re-run if userId or navigate changes
@@ -113,24 +136,23 @@ const ProfilePage = () => {
   ];
 
   return (
-    <div className="profile-container">
+    <div style={{display: 'flex'}}>
       {/* Sidebar with user profile and stats */}
       {
-        userId? (
-          <ProfileSidebar
-        name={viewedUser.name}
-        bio={viewedUser.bio}
-        profileImage={viewedUser.picture}
-        documentsContributed={viewedUser.documentsContributed}
-        badges={viewedUser.badges}
-        email={viewedUser.email}
-        title={viewedUser.title}
-        recentActivity={viewedUser.recentActivity}
-        location={viewedUser.location}
-        isFollowing={isFollowing}
-        handleFollow={handleFollow}
-        hideFollowButton={currentUser._id === viewedUser._id} // Hide follow button for current user's own profile
-      />
+      userId? (
+          <ProfileSidebar 
+          name={viewedUser.name}
+          bio={viewedUser.bio}
+          profileImage={viewedUser.picture}
+          documentsContributed={viewedUser.documentsContributed}
+          badges={viewedUser.badges}
+          email={viewedUser.email}
+          title={viewedUser.title}
+          recentActivity={viewedUser.recentActivity}
+          location={viewedUser.location}
+          isFollowing={isFollowing}
+          handleFollow={handleFollow}
+          hideFollowButton={currentUser._id === viewedUser._id}/>
         ) : (
           <ProfileSidebar
         name={currentUser.name}
@@ -144,11 +166,10 @@ const ProfilePage = () => {
         location={currentUser.location}
         isFollowing={isFollowing}
         handleFollow={handleFollow}
-        hideFollowButton={currentUser._id === currentUser._id} // Hide follow button for current user's own profile
+        hideFollowButton={false} 
       />
         )
       }
-      
       
       {/* Main content area */}
       <div className="main-content">

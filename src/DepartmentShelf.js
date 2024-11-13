@@ -2,7 +2,7 @@ import React from 'react';
 import { useParams } from 'react-router-dom';
 import DocumentCard from './DocumentCard'
 import './DepartmentShelf.css';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import VideoCard from './VideoCard';
 
 // Mapping school names to department list indices
@@ -30,8 +30,8 @@ const schoolToIndexMap = {
 
 const DepartmentShelf = () => {
   const { school } = useParams(); // Get school name from route
-  console.log(school)
-  
+  const [documentsByDepartment, setDocumentsByDepartment] = useState({});
+  const [loading, setLoading] = useState(true);
   const [departments] = useState([
     ["Agribusiness management & trade", "Agricultural resource management", "Agricultural science & technology"],
     ["Community resource management & extension", "Fashion design & marketing", "Food, nutrition & dietetics", "Recreation management & exercise science", "Physical and health education"],
@@ -54,24 +54,43 @@ const DepartmentShelf = () => {
     []
 ]);
 
-    // API call to fetch books by school
+  useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true);
+      const groupedDocuments = await fetchBooksBySchool(school);
+      setDocumentsByDepartment(groupedDocuments);
+      setLoading(false);
+    };
+
+    fetchData();
+  }, [school]);
+
+  // API call to fetch books by school
   const fetchBooksBySchool = async (school) => {
-    const response = await fetch(`/api/books?school=${school}`);
-    return await response.json();
-  };
+    try {
+      const response = await fetch(`http://localhost:3500/api/documents?school=${school}`);
+      if (!response.ok) {
+        throw new Error("Failed to fetch documents");
+      }
+      const documents = await response.json();
+      
+      // Group documents by department
+      const documentsByDepartment = documents.reduce((acc, doc) => {
+        const department = doc.department || "Others";
+        if (!acc[department]) {
+          acc[department] = [];
+        }
+        acc[department].push(doc);
+        return acc;
+      }, {});
   
-  // Mapping of department to sample books
-  const departmentBooks = {
-    "Agribusiness management & trade": [
-      { title: "Agricultural Economics", image: "https://via.placeholder.com/100x100.png?text=Agricultural+Economics" },
-      { title: "Farm Management", image: "https://via.placeholder.com/100x100.png?text=Farm+Management" }
-    ],
-    "Civil engineering": [
-      { title: "Structural Analysis", image: "https://via.placeholder.com/100x100.png?text=Structural+Analysis" },
-      { title: "Hydrology", image: "https://via.placeholder.com/100x100.png?text=Hydrology" }
-    ],
-    // Add books for other departments...
+      return documentsByDepartment;
+    } catch (error) {
+      console.error("Error fetching documents:", error);
+      return {};
+    }
   };
+    
 
   const books = [
     {
@@ -110,29 +129,20 @@ const shuffleArray = (array) => {
 };
 
 const shuffledList = shuffleArray(combinedList);
-const renderItems = () => {
-  return shuffledList.map((item, index) => {
-    if (item.type === "book") {
-      return (
-        <DocumentCard 
-          key={index}
-          document={{
-            title: item.title,
-            image: item.image,
-            authorName: item.authorName,
-            authorId: item.authorId,
-            publisher: item.publisher
-          }}
-          backgroundColor={item.backgroundColor} // Color chosen by publisher
-        />
-      );
-    } else if (item.type === "video") {
-      return (
-        <VideoCard key={index} video={item} backgroundColor="#ffe6e6" />
-      );
-    }
-    return null; // Fallback
-  });
+const renderItems = (items) => {
+  return items.map((item, index) => (
+    <DocumentCard
+      key={index}
+      document={{
+        title: item.title,
+        image: item.image || `https://via.placeholder.com/100x100.png?text=${item.title}`,
+        publisher: item.publisher,
+        publisherId: item.publisherId,
+        docId: item._id,
+      }}
+      backgroundColor={item.backgroundColor || "#fff"}
+    />
+  ));
 };
 
   
@@ -144,40 +154,30 @@ const renderItems = () => {
     <div className="department-shelf">
       <h2>{school} Departments</h2>
 
-      {
+      {loading ? (
+        <p>Loading departments...</p>
+      ) : (
         departmentList.length > 0 ? (
           departmentList.map((departmentName, index) => (
-            <div key={index} className='department-section'>
+            <div key={index} className="department-section">
               <h3>{departmentName}</h3>
               <button>Add documents</button>
-              <div className='documents-container'>
-              
-              {/* {books.map((book, index) => (
-                <DocumentCard 
-                  key={index}
-                  document={{
-                    title: book.title,
-                    image: book.image,
-                    authorName: book.authorName,
-                    authorId: book.authorId
-                  }}
-                  backgroundColor={book.backgroundColor} // Color chosen by publisher
-                />
-              ))}
-
-              {videos.map((video, index) => (
-                <VideoCard key={index} video={video} backgroundColor="#ffe6e6" />
-              ))} */}
-              {renderItems()}
+              <div className="documents-container">
+                {documentsByDepartment[departmentName] && documentsByDepartment[departmentName].length > 0 ? (
+                  renderItems(documentsByDepartment[departmentName])
+                ) : (
+                  <p>No documents available</p>
+                )}
               </div>
             </div>
           ))
-        ) : (
-          <p>No departments available for {school}.</p>
-        )
-      }
+        ) : (<p>No departments available for {school}.</p>)     
+      )
+    }
     </div>
   );
 };
+
+
 
 export default DepartmentShelf;

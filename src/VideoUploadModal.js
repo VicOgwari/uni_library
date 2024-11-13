@@ -1,7 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import './VideoUploadModal.css'
+import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
+import { storage } from './friebaseConfig';
+import axios from 'axios';
+import { jwtDecode } from 'jwt-decode';
 
-const VideoUploadModal = ({ showModal, handleCloseModal, handleVideoSubmit }) => {
+
+const VideoUploadModal = ({ showModal, handleCloseModal, videoFile }) => {
   const [selectedSchool, setSelectedSchool] = useState('');
   const [selectedDepartment, setSelectedDepartment] = useState('');
   const [title, setTitle] = useState('');
@@ -11,6 +15,9 @@ const VideoUploadModal = ({ showModal, handleCloseModal, handleVideoSubmit }) =>
   const [unitCode, setUnitCode] = useState('');
   const [unitTitle, setUnitTitle] = useState('');
   const [university, setUniversity] = useState('');
+  const [uploading, setUploading] = useState(false); // New state for tracking upload progress
+  const [uploadProgress, setUploadProgress] = useState([]); // Array to store progress for each file
+
 
   // Retrieve the university from local storage on component mount
   useEffect(() => {
@@ -27,14 +34,23 @@ const VideoUploadModal = ({ showModal, handleCloseModal, handleVideoSubmit }) =>
     // Add other departments for other schools...
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // Validate compulsory fields
+    // Check required fields
     if (!title || !selectedSchool || !selectedDepartment || !year.length || !semester || !description) {
       alert('Please fill all compulsory fields');
       return;
     }
+
+    // Prevent double upload
+    if (uploading) {
+      alert('Upload in progress, please wait.');
+      return;
+    }
+
+    // Set uploading state to true to prevent double-click
+    setUploading(true);
 
     const videoData = {
       title,
@@ -48,9 +64,89 @@ const VideoUploadModal = ({ showModal, handleCloseModal, handleVideoSubmit }) =>
       university
     };
 
-    // Submit video details (to be handled by parent component)
-    handleVideoSubmit(videoData);
+    try {
+      await handleVideoSubmit(videoData);
+      setUploading(false); // Re-enable upload button
+      handleCloseModal(); 
+    } catch (error) {
+      console.error("Video upload failed:", error);
+      setUploading(false); // Re-enable upload button if there's an error
+    }
   };
+
+  const handleVideoSubmit = async(videoData) => {
+    const storageRef = ref(storage, `library-lecture-uploads/${videoData.title}-${Date.now()}`);
+    const uploadTask = uploadBytesResumable(storageRef, videoFile);
+    uploadTask.on(
+      "state_changed",
+      (snapshot) => {
+        setUploading(true);
+        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+        setUploadProgress({ fileName: videoData.title, progress: Math.round(progress) });
+      },
+      (error) => {
+        setUploading(false);
+        console.error("Upload error:", error);
+        alert(`Failed to upload ${videoData.title}`);
+      },
+      async () => {
+        try {
+          const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+          saveVidMetadataToMongoDB(videoData, downloadURL); 
+          setUploading(false);
+        } catch (error) {
+          console.error(`Error fetching download URL for ${videoData.title}:`, error);
+        }
+      },
+      
+    );
+  }
+
+  const saveVidMetadataToMongoDB = async (vidData, downloadURL) => {
+    // Create a JavaScript object to hold the data
+    const token = localStorage.getItem('token');
+    const decoded = jwtDecode(token);
+    const userName = localStorage.getItem('userName');
+
+    const metadata = {
+      publisherId: decoded.userId,
+      publisher: userName,
+      title: vidData.title,
+      semester: vidData.semester,
+      description: vidData.description,
+      levels: vidData.year,
+      school: vidData.selectedSchool,
+      department: vidData.selectedDepartment,
+      fileUrl: downloadURL, 
+      university: vidData.university || "",
+      unitCode: vidData.unitCode || "",
+      unitTitle: vidData.unitTitle || "",
+      type: 'video',
+      token
+    };
+  
+    try {
+      const response = await axios.post('http://localhost:3500/api/documents', metadata, {
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+  
+      console.log("Metadata:", metadata);
+  
+      if (response.status === 200 || response.status === 201) {
+        console.log(`${vidData.title} metadata saved successfully`);
+        alert('Documents uploaded successfully');
+        setSelectedSchool('');
+        setSelectedDepartment('');
+      } else {
+        console.error(`Failed to save metadata for ${vidData.title}`);
+      }
+    } catch (error) {
+      console.error(`Error saving metadata for ${vidData.title}:`, error);
+    }
+  };
+  
 
   const handleYearChange = (yearValue) => {
     if (year.includes(yearValue)) {
@@ -69,15 +165,19 @@ const VideoUploadModal = ({ showModal, handleCloseModal, handleVideoSubmit }) =>
               &times;
             </button>
 
-            <h2 style={{ color: 'black', textAlign: 'center' }}>Upload Video Lecture</h2>
+            <div style={{width: '230px', height: '150px', backgroundColor: 'plum', marginLeft: '120px'}}>
+            <video className="publish-video" autoPlay loop muted>
+                <source src="your-background-video.mp4" type="video/mp4" />
+            </video>
+
+            </div>
 
             <form onSubmit={handleSubmit}>
               {/* Compulsory Fields */}
               <div className="compulsory-section">
-                <h3>Compulsory Details</h3>
 
                 <div className="form-group">
-                  <label htmlFor="video-title">Video Title:</label>
+                  <h3 htmlFor="video-title">Video Title: *</h3>
                   <input
                     type="text"
                     id="video-title"
@@ -89,7 +189,7 @@ const VideoUploadModal = ({ showModal, handleCloseModal, handleVideoSubmit }) =>
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="school-select">Select School:</label>
+                  <h3 htmlFor="school-select">Select School: *</h3>
                   <select
                     id="school-select"
                     value={selectedSchool}
@@ -107,7 +207,7 @@ const VideoUploadModal = ({ showModal, handleCloseModal, handleVideoSubmit }) =>
 
                 {selectedSchool && (
                   <div className="form-group">
-                    <label htmlFor="department-select">Select Department:</label>
+                    <h3 htmlFor="department-select">Select Department: *</h3>
                     <select
                       id="department-select"
                       value={selectedDepartment}
@@ -124,9 +224,11 @@ const VideoUploadModal = ({ showModal, handleCloseModal, handleVideoSubmit }) =>
                   </div>
                 )}
 
-                <div className="form-group">
-                  <label>Year of the Video Content:</label>
-                  <div className="year-checkboxes">
+                <div className="document-level-section">
+                  <h3 style={{marginLeft: '110px', 
+                    display: 'flex', alignItems: 'center',
+                    marginBottom: '1px'}}>Year of the Video Content: *</h3>
+                  <div className="document-level-grid">
                     {[1, 2, 3, 4, 5].map((y) => (
                       <div key={y}>
                         <input
@@ -144,7 +246,7 @@ const VideoUploadModal = ({ showModal, handleCloseModal, handleVideoSubmit }) =>
                 </div>
 
                 <div className="form-group">
-                  <label>Semester:</label>
+                  <h3>Semester: *</h3>
                   <select
                     value={semester}
                     onChange={(e) => setSemester(e.target.value)}
@@ -160,7 +262,7 @@ const VideoUploadModal = ({ showModal, handleCloseModal, handleVideoSubmit }) =>
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="description">Brief Description:</label>
+                  <h3 htmlFor="description">Brief Description: *</h3>
                   <textarea
                     id="description"
                     value={description}
@@ -176,7 +278,7 @@ const VideoUploadModal = ({ showModal, handleCloseModal, handleVideoSubmit }) =>
                 <h3>Optional Details</h3>
 
                 <div className="form-group">
-                  <label htmlFor="unit-code">Unit Code:</label>
+                  <h3 htmlFor="unit-code">Unit Code:</h3>
                   <input
                     type="text"
                     id="unit-code"
@@ -187,7 +289,7 @@ const VideoUploadModal = ({ showModal, handleCloseModal, handleVideoSubmit }) =>
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="unit-title">Unit Title:</label>
+                  <h3 htmlFor="unit-title">Unit Title:</h3>
                   <input
                     type="text"
                     id="unit-title"
@@ -198,7 +300,7 @@ const VideoUploadModal = ({ showModal, handleCloseModal, handleVideoSubmit }) =>
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="university">University:</label>
+                  <h3 htmlFor="university">University:</h3>
                   <input
                     type="text"
                     id="university"
@@ -209,10 +311,13 @@ const VideoUploadModal = ({ showModal, handleCloseModal, handleVideoSubmit }) =>
               </div>
 
               <div className="modal-actions">
-                <button type="submit">Upload</button>
                 <button type="button" onClick={handleCloseModal}>
                   Cancel
                 </button>
+                <button type="submit" disabled={uploading}>
+                  {uploading ? "Uploading..." : "Upload"}
+                </button>
+                
               </div>
             </form>
           </div>

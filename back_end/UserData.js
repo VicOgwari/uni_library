@@ -1,4 +1,6 @@
 // require('dotenv').config();
+const multer = require('multer');
+const admin = require('firebase-admin');
 const express = require('express');
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
@@ -8,7 +10,7 @@ const nodemailer = require('nodemailer');
 const { OAuth2Client } = require('google-auth-library');
 const cookieParser = require('cookie-parser');
 const authenticateUser = require('../src/Middleware/authenticateUser');
-const { Document } = require('../src/Schema/DocumentSchema'); // Adjust the path as necessary
+const { User, Document, GeneralData } = require('../src/Schema/DocumentSchema'); 
 
 
 
@@ -26,6 +28,12 @@ app.use(cors({
 
 // Or enable CORS for all origins (development only, not recommended for production)
 app.use(cors());
+
+admin.initializeApp({
+  storageBucket: 'green-books-21d43.appspot.com' 
+});
+const bucket = admin.storage().bucket();
+const upload = multer({ storage: multer.memoryStorage() });
 
 // Initialize Google OAuth2 Client
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
@@ -103,8 +111,6 @@ app.post('/auth/google', async (req, res) => {
       const decodedToken = jwt.decode(credential);
       const { email, name, email_verified, sub: googleId, picture } = decodedToken;
   
-      console.log(decodedToken)
-
       // Check if email is verified by Google
       if (!email_verified) {
         return res.status(400).json({ message: 'Google email is not verified' });
@@ -141,6 +147,50 @@ app.post('/auth/google', async (req, res) => {
     }
   });
 
+app.post('/api/edit-profile', upload.single('picture'), async (req, res) => {
+  const { name, email, phone, bio, location, school, department } = req.body;
+
+  try {
+    let pictureUrl = null;
+
+    // If picture exists, upload to Firebase Storage
+    if (req.file) {
+      const pictureFile = bucket.file(`profile-images/${req.file.originalname}_${Date.now()}`);
+      await pictureFile.save(req.file.buffer, {
+        metadata: {
+          contentType: req.file.mimetype,
+        },
+      });
+      pictureUrl = await pictureFile.getSignedUrl({
+        action: 'read',
+        expires: '03-09-2030'
+      });
+      pictureUrl = pictureUrl[0]; // Get the public URL
+    }
+
+    // Update user data in MongoDB
+    const updatedUser = await User.findOneAndUpdate(
+      { email },
+      {
+        name,
+        phone,
+        bio,
+        location,
+        school,
+        department,
+        ...(pictureUrl && { picture: pictureUrl }), // Update picture only if uploaded
+      },
+      { new: true }
+    );
+    await GeneralData.updateSchoolAndDepartment(school, department);
+    res.status(200).json({ message: 'Profile updated successfully', user: updatedUser });
+  } catch (error) {
+    console.error('Error updating profile:', error);
+    res.status(500).json({ error: 'An error occurred while updating the profile.' });
+  }
+});
+  
+
 app.get('/verify-email/:token', async (req, res) => {
     const { token } = req.params;
   
@@ -172,47 +222,6 @@ app.get('/verify-email/:token', async (req, res) => {
 // Connect to MongoDB
 mongoose.connect('mongodb://localhost:27017/user-auth', { useNewUrlParser: true, useUnifiedTopology: true });
 
-// User Schema
-const userSchema = new mongoose.Schema({
-    // General user information
-    name: { type: String, required: true },
-    email: { type: String, required: true, unique: true },
-    picture: { type: String, default: "" }, // Profile image URL
-    bio: { type: String, default: 'No bio available' },
-    isVerified: { type: Boolean, default: false },
-    location: { type: String, default: 'Not available' },
-    documentsContributed: { type: Number, default: 0 },
-    badges: { type: Number, default: 0 },
-    recentActivity: [{ title: String, date: Date }],
-  
-    // Authentication-related fields
-    googleId: { type: String, unique: true, sparse: true }, // Sparse allows it to be optional
-    passwordHash: { type: String }, // For password-based sign-in
-    oauthProvider: { type: String }, // If signed in with another OAuth provider (e.g., Facebook, GitHub)
-    
-    // Social information
-    followers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
-    following: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
-
-    contributions: [
-      {
-        date: { type: Date },
-        count: { type: Number },
-        documentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Document' }, // Optional
-      },
-    ], // Contribution tracker data
-    recentActivity: [{
-      title: { type: String, required: true },
-      type: {type: String, require: true},
-      documentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Document', required: true },
-      fileUrl: { type: String, required: true },
-      uploadedAt: { type: Date, default: Date.now },
-    }], //
-  }, { timestamps: true });
-  
-  
-const User = mongoose.model('User', userSchema);
-  
 
 
 // Route to handle Google Sign-In

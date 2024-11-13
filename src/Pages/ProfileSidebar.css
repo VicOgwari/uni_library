@@ -13,7 +13,6 @@
   /* Profile header with profile picture and name */
   .profile-header {
     display: flex;
-    align-items: center;
     margin-bottom: 20px;
   }
   
@@ -28,6 +27,8 @@
   .profile-header h2 {
     margin: 0;
     font-size: 24px;
+    text-align: start;
+    margin-top: 10px;
     color: #333;
   }
   
@@ -40,6 +41,7 @@
   /* Follow button */
   .profile-header button {
     margin-top: 10px;
+    width: 140px;
     padding: 8px 16px;
     background-color: #007bff;
     color: white;

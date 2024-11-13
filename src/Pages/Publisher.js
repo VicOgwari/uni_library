@@ -1,41 +1,47 @@
-import React, { useState, useEffect } from 'react';
-import './Publisher.css';
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBook, faFileAlt, faLeaf } from '@fortawesome/free-solid-svg-icons';
 import { jwtDecode } from "jwt-decode";
-import Crud from '../Auth/Crud';
 import axios from 'axios';
 import SignIn from '../Auth/SignIn';
 import ProgressBar from '../ProgressBar';
+import { Modal, Box, TextField, Button } from '@mui/material';
 import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import { storage } from '../friebaseConfig';
+import './Publisher.css';
 
 const Publisher = () => {
   const [fileDetails, setFileDetails] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [userId, setUserId] = useState('');
+  const [userName, setUserName] = useState('');
   const [selectedSchool, setSelectedSchool] = useState('');
   const [selectedDepartment, setSelectedDepartment] = useState('');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [checkToken, setCheckToken] = useState(false);
-  const [isSignUp, setIsSignUp] = useState(true); // Toggle between Sign Up and Login
+  const [isModalOpen1, setIsModalOpen1] = useState(false);
   const [isSignedIn, setSignedIn] = useState(false)
   const [selectedFiles, setSelectedFiles] = useState([]); // Array of selected files
   const [uploadProgress, setUploadProgress] = useState([]); // Array to store progress for each file
   const [completedFiles, setCompletedFiles] = useState([]); // Track dismissed files
-
+  const [uploading, setUploading] = useState(false); // New state for tracking upload progress
+  const [previewImage, setPreviewImage] = useState(null);
+  const navigate = useNavigate();
+  const topRef = useRef(null); 
   useEffect(() => {
     const token = localStorage.getItem('token');
+    const userName = localStorage.getItem('userName');
+
+    if (userName) {
+      setUserName(userName);
+    }
     if (token) {
       setSignedIn(true)
       const decoded = jwtDecode(token);
       setUserId(decoded.userId);
     }
   }, [])
-
-
-  
 
   const levels = ['Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Masters', 'PhD'];
 
@@ -104,6 +110,33 @@ const Publisher = () => {
     window.location.href = '/twitter/oauth2';
     }
 
+  const handleImageUpload = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      // Save the image file to the document details
+      const updatedFileDetails = [...fileDetails]
+      updatedFileDetails[currentIndex].coverArt = file;
+      setFileDetails(updatedFileDetails);    
+    }
+  };
+
+  const handleBackgroundColorChange = () => {
+    const newColor = getRandomColor();
+    const updatedFileDetails = [...fileDetails]
+    updatedFileDetails[currentIndex].backgroundColor = newColor;
+    setFileDetails(updatedFileDetails);
+      
+  };
+
+  function getRandomColor() {
+    const letters = '0123456789ABCDEF';
+    let color = '#';
+    for (let i = 0; i < 6; i++) {
+      color += letters[Math.floor(Math.random() * 16)];
+    }
+    return color;
+  }
+
   const handleFileChange = async (e) => {
     const files = Array.from(e.target.files).filter(file =>
       Object.keys(fileIcons).includes(file.type)
@@ -117,6 +150,8 @@ const Publisher = () => {
           levels: [],
           isTestPaper: false,
           isCourseContent: false,
+          backgroundColor: '',
+          coverArt: '',
           fileHash: hash // Store file hash
         };
       }));
@@ -127,7 +162,7 @@ const Publisher = () => {
       setCurrentIndex(0); // Reset to first file
       setShowModal(true);
     } else {
-      alert('Only PDF and MS Office documents are allowed.');
+      alert('Try again.');
     }
   };
 
@@ -143,13 +178,13 @@ const Publisher = () => {
     setFileDetails(updatedFileDetails)
   }
 
-    const handleDescriptionChange = (e) => {
+  const handleDescriptionChange = (e) => {
     const updatedFileDetails = [...fileDetails]
     updatedFileDetails[currentIndex].description = e.target.value
     setFileDetails(updatedFileDetails)
   }
 
-    const handleTestPaperChange = (e) => {
+  const handleTestPaperChange = (e) => {
     const updatedFileDetails = [...fileDetails]
     updatedFileDetails[currentIndex].isTestPaper = e.target.checked
     if(e.target.checked){
@@ -158,7 +193,7 @@ const Publisher = () => {
     setFileDetails(updatedFileDetails)
   }
 
-    const handleCourseContentChange = (e) => {
+  const handleCourseContentChange = (e) => {
     const updatedFileDetails = [...fileDetails]
     updatedFileDetails[currentIndex].isCourseContent = e.target.checked
     if(e.target.checked){
@@ -166,59 +201,6 @@ const Publisher = () => {
     }
     setFileDetails(updatedFileDetails)
   }
-
-  const handleFileSelection = () => {
-    document.getElementById('file-input').click()
-    alert('Remember to read the whole page.')
-  }
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    if (selectedFiles.length === 0 || !selectedSchool || !selectedDepartment) {
-      alert('School or department details missing.');
-      return;
-    }
-
-    if(fileDetails[currentIndex].description === "" || fileDetails[currentIndex].levels.length === 0){
-      alert('Fill in all sections.')
-      return;
-    }
-
-    const formData = new FormData();
-    selectedFiles.forEach((file, index) => {
-      formData.append('file-input', file);
-      formData.append(`description`, fileDetails[index].description);
-      formData.append(`levels`, fileDetails[index].levels);
-      formData.append(`isTestPaper`, fileDetails[index].isTestPaper);
-      formData.append(`isCourseContent`, fileDetails[index].isCourseContent);
-      formData.append(`school`, selectedSchool);
-      formData.append(`department`, selectedDepartment);
-    });
-    
-    try {
-      // const response = await fetch('/api/upload', {
-      //   method: 'POST',
-      //   body: formData
-      // });
-
-      const response = await Crud.post('/api/upload', formData)
-      console.log([...formData])
-
-      if (response.ok) {
-        alert('Documents uploaded successfully');
-        setSelectedFiles([]);
-        setFileDetails([]);
-        setSelectedSchool('');
-        setSelectedDepartment('');
-        setShowModal(false);
-      } else {
-        alert('Failed to upload documents');
-      }
-    } catch (error) {
-      console.log('Error uploading documents:', error);
-    }
-  };
 
   const handleCloseModal = () => {
     setShowModal(false)
@@ -243,108 +225,176 @@ const Publisher = () => {
   }
 
   const handlePrev = () => {
+    scrollToTop()
     setCurrentIndex((prevIndex) => Math.max(prevIndex - 1, 0))
   }
 
   const handleNext = () => {
+    scrollToTop()
     setCurrentIndex((prevIndex) => Math.min(prevIndex + 1, selectedFiles.length - 1))
   }
 
-  const handleUpload = (e) => {
+  const handleUpload = async (e) => {
     e.preventDefault();
-    if (selectedFiles.length === 0 || !selectedSchool || !selectedDepartment) {
-      alert('Please select a school and a department.');
+  
+    // Check if there are any selected files and that school and department have been chosen
+    if (selectedFiles.length === 0 || !selectedSchool) {
+      alert('Please select files and fill in all school and department details.');
+      return;
+    }
+  
+     if (uploading) {
+      alert('Upload in progress, please wait.');
       return;
     }
 
-    if(fileDetails[currentIndex].description === "" || fileDetails[currentIndex].levels.length === 0){
-      alert('Fill in all sections.')
-      return;
-    }
-
-    selectedFiles.forEach((file, index) => {
-    const { fileHash } = fileDetails[index];
-      // Function to check MongoDB for existing files with the same hash
-    const checkDuplicate = async () => {
-      const response = await fetch(`http://localhost:3500/api/check-duplicate?fileHash=${fileHash}`);
-      if (!response.ok) {
-        const errorText = await response.text(); // Get the response as text
-        console.error('Error fetching duplicate check:', errorText);
-        throw new Error('Failed to check for duplicates');
-      }
+    // Check each file's details to ensure no section is missing
+    for (let i = 0; i < selectedFiles.length; i++) {
+      const fileDetail = fileDetails[i];
       
-      console.log('Res:', response);
-      const isDuplicate = await response.json();
-      return isDuplicate;
-    };
-
-    checkDuplicate().then(isDuplicate => {
-      if (!isDuplicate) {
-        // Proceed with upload if no duplicate is found
-        // Create a reference for the file inside "library-documents"
-        //const fileRef = ref(documentStorage, `library-documents/${file.name}`);
-        const storageRef = ref(storage, `library-document-uploads/${file.name}-${Date.now()}`);
-        const uploadTask = uploadBytesResumable(storageRef, file);
+      if (
+        !fileDetail.description || !fileDetail.department ||
+        fileDetail.description.trim() === "" ||
+        fileDetail.department.trim() === "" ||
+        !fileDetail.levels || 
+        fileDetail.levels.length === 0 ||
+        (!fileDetail.isTestPaper && !fileDetail.isCourseContent)
+      ) {
+        alert(`Please complete all details for file "${selectedFiles[i].name}" before uploading.`);
+        return;
+      }
+    }
+  
     
-        uploadTask.on(
-          "state_changed",
-          (snapshot) => {
-            const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-            setUploadProgress((prevProgress) => {
-              const updatedProgress = [...prevProgress];
-              updatedProgress[index] = { fileName: file.name, progress: Math.round(progress) };
-              return updatedProgress;
-            });
-          },
-          (error) => {
-            console.error("Upload error:", error);
-            alert(`Failed to upload ${file.name}`);
-          },
-          async () => {
-            try {
-              const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-              saveMetadataToMongoDB(file, index, downloadURL, fileHash); // Save metadata once file is uploaded
-            } catch (error) {
-              console.error(`Error fetching download URL for ${file.name}:`, error);
-            }
-          },
-          
-        );
-      } else {
-        console.log(`Duplicate file detected for ${file.name}, skipping upload.`);
-      }
-    });
+    selectedFiles.forEach((file, index) => {
+      const { fileHash } = fileDetails[index];
+        // Function to check MongoDB for existing files with the same hash
+      const checkDuplicate = async () => {
+        const response = await fetch(`http://localhost:3500/api/check-duplicate?fileHash=${fileHash}`);
+        if (!response.ok) {
+          const errorText = await response.text(); // Get the response as text
+          console.error('Error fetching duplicate check:', errorText);
+          throw new Error('Failed to check for duplicates');
+        }
+        
+        const isDuplicate = await response.json();
+        console.log(`Duplicate test for: ${file.name}`, isDuplicate);
+        return isDuplicate;
+      };
+  
+      checkDuplicate().then(isDuplicate => {
+        if (!isDuplicate) {
+          // Proceed with upload if no duplicate is found
+          // Create a reference for the file inside "library-documents"
+          //const fileRef = ref(documentStorage, `library-documents/${file.name}`);
+          const storageRef = ref(storage, `library-document-uploads/${file.name}-${Date.now()}`);
+          const uploadTask = uploadBytesResumable(storageRef, file);          
       
-
-
-    });
+          uploadTask.on(
+            "state_changed",
+            (snapshot) => {
+              setUploading(true);
+              setShowModal(false);
+              const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+              setUploadProgress((prevProgress) => {
+                const updatedProgress = [...prevProgress];
+                updatedProgress[index] = { fileName: file.name, progress: Math.round(progress) };
+                return updatedProgress;
+              });
+            },
+            (error) => {
+              setUploading(false);
+              console.error("Upload error:", error);
+              alert(`Failed to upload ${file.name}`);
+            },
+            async () => {
+              try {
+                const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+                if(fileDetails[index].coverArt){
+                  const storageRef1 = ref(storage, `document-cover-art/${file.name}-${Date.now()}`);
+                  const uploadTask1 = uploadBytesResumable(storageRef1, file);
+                  uploadTask1.on("state_changed", (snapshot) => {
+      
+                  }, (error) => {
+                    setUploading(false);
+                    console.error("Cover art error:", error);
+                    alert(`Cover art upload failure: ${file.name}`);
+                  }, 
+                  async () => {
+                    try {
+                      const coverURL = await getDownloadURL(uploadTask1.snapshot.ref);
+                      saveMetadataToMongoDB(file, index, downloadURL, coverURL, fileHash); // Save metadata once file is uploaded
+                      setUploading(false);
+                    } catch (error) {
+                      console.error(`Error fetching cover art URL for ${file.name}:`, error);
+                    }
+                  },)
+                } else {
+                  saveMetadataToMongoDB(file, index, downloadURL, "", fileHash); // Save metadata once file is uploaded
+                  setUploading(false);
+                }
+              } catch (error) {
+                console.error(`Error fetching download URL for ${file.name}:`, error);
+              }
+            },
+            
+          );
+        } else {
+          console.log(`Duplicate file detected for ${file.name}, skipping upload.`);
+        }
+      });
+      
+      });
   };
+  
+  
 
   const handleDismiss = (fileName) => {
+    // Logic to remove the file from completedFiles
     setCompletedFiles((prev) => [...prev, fileName]);
+  
+    // Optionally, check if there are any more progress bars left
+    if (uploadProgress.filter(({ fileName }) => !completedFiles.includes(fileName)).length === 0) {
+      // Logic to hide the modal (if you're using state to control visibility)
+      setShowModal(false); // Adjust according to your state management
+    }
   };
   
-  const saveMetadataToMongoDB = async (file, index, downloadURL, fileHash) => {
-    const formData = new FormData();
-    formData.append('files', file);
-    formData.append('title', file.name);
-    formData.append('publisherId', userId);
-    formData.append('fileHash', fileHash);
-    formData.append('description', fileDetails[index].description);
-    formData.append('levels', fileDetails[index].levels);
-    formData.append('isTestPaper', fileDetails[index].isTestPaper);
-    formData.append('isCourseContent', fileDetails[index].isCourseContent);
-    formData.append('school', selectedSchool);
-    formData.append('department', selectedDepartment);
-    formData.append('fileUrl', downloadURL); // Store download URL for later access
+  
+ 
+
+  const saveMetadataToMongoDB = async (file, index, downloadURL, coverUrl, fileHash) => {
+    // Create a JavaScript object to hold the data
+    const token = localStorage.getItem('token');
+
+    const metadata = {
+      publisherId: userId,
+      publisher: userName,
+      title: file.name,
+      fileHash: fileHash,
+      description: fileDetails[index].description,
+      levels: fileDetails[index].levels,
+      backgroundColor: fileDetails[index].backgroundColor,
+      isTestPaper: fileDetails[index].isTestPaper,
+      isCourseContent: fileDetails[index].isCourseContent,
+      school: selectedSchool,
+      department: selectedDepartment,
+      fileUrl: downloadURL, // Store download URL for later access
+      coverArt: coverUrl,
+      type: 'book',
+      token
+    };
   
     try {
-      const response = await fetch('/api/documents', {
-        method: 'POST',
-        body: formData
+      const response = await axios.post('http://localhost:3500/api/documents', metadata, {
+        headers: {
+          'Content-Type': 'application/json',
+        },
       });
   
-      if (response.ok) {
+      console.log("Metadata:", metadata);
+  
+      if (response.status === 200 || response.status === 201) {
         console.log(`${file.name} metadata saved successfully`);
         alert('Documents uploaded successfully');
         setSelectedFiles([]);
@@ -361,6 +411,7 @@ const Publisher = () => {
   };
   
   
+  
   const calculateFileHash = async (file) => {
     const arrayBuffer = await file.arrayBuffer();
     const hashBuffer = await crypto.subtle.digest('SHA-256', arrayBuffer);
@@ -369,122 +420,97 @@ const Publisher = () => {
     return hashHex;
   };
  
-
-  // Regular expression for email validation
-const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-// const handleSubmitSignUp = (e) => {
-//   e.preventDefault();
-
-//   if (!emailRegex.test(email)) {
-//     console.error("Invalid email format.");
-//     alert("Invalid email format.")
-//     return;
-//   }
-
-//   if (isSignUp && password !== confirmPassword) {
-//     console.error("Passwords do not match.");
-//     alert("Passwords do not match.");
-//     return;
-//   }
-
-//   const userData = { email, password, name: 'John Doe' };
-//   signUpUser(userData);
-// };
-
-const signUpUser = async (userData) => {
-  try {
-    const response = await fetch('/auth/signup', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(userData),
-    });
-
-    const result = await response.json();
-    if (response.ok) {
-      setCheckToken(true);
-      console.log(result.message);
-    } else {
-      console.error(result.message);
-    }
-  } catch (error) {
-    console.error('Error during sign-up:', error);
-  }
+  const scrollToTop = () => {
+    topRef.current?.scrollIntoView({ behavior: 'smooth' });
 };
- 
   
 
     return (
         <div className="publisher-container">
-            <div className="publisher-overlay">
-                <h1 className="publisher-title">Become a Publisher on Green Books</h1>
-                <p className="publisher-text">
-                    Help digitize the university curriculum by publishing lecture notes, course materials, 
-                    and research papers. Your contributions will not only support the learning of future students and researchers but also help in the global effort of forest conservation.
-                </p>
-                <button className="publish-button" 
-                onClick={isSignedIn ? () => document.getElementById('file-input').click() : openModal}
-                >Select your documents</button>
-                <input
-                    id='file-input'
-                    style={{display: 'none'}}
-                    accept='.pdf, .pptx, .ppt, .xlsx, .xls, .docx, .doc'
-                    type='file'
-                    multiple
-                    onChange={handleFileChange}
-                />
-            </div>
-
-            <div className="publisher-features">
-                <div className="feature-box">
-                    <FontAwesomeIcon icon={faBook} className='feature-icon' />
-                    <p>Digitize Your Curriculum</p>
-                </div>
-                <div className="feature-box">
-                    <FontAwesomeIcon icon={faLeaf} className='feature-icon' />
-                    <p>Earn Carbon Footprints</p>
-                </div>
-                <div className="feature-box">
-                    <FontAwesomeIcon icon={faFileAlt} className='feature-icon' />
-                    <p>Preserve Knowledge</p>
-                </div>
-            </div>
-
-            <section className="manuscript-section">
-                <h2>Original Documents</h2>
-                <p className="manuscript-text">
-                    Take comprehensive personal notes during your lecture sessions. At the end of the semester, scan and publish your complete manuscript to create original documents that you fully own the rights to. By contributing these "Original Documents," you not only assist others in their studies but also help protect forests by reducing paper use.
-                </p>
-            </section>
-
-            <div className="publisher-footer">
-                <h2>Let your imagination soar!</h2>
-                <p>This section is dedicated to creative writing. 
-                  Literature is a major key in any strong civilization and 
-                  we see it fit to encourage creative writing by providing you with a white canvas for you to paint with
-                  perspective, from scratch. You may not know what you are capable of :)  </p>
-                  
-                <button className="contribute-button">Begin</button>
-            </div>
-
-            <video className="publisher-background-video" autoPlay loop muted>
-                <source src="your-background-video.mp4" type="video/mp4" />
-            </video>
-
-            <input 
-        id="file-input" 
-        type="file" 
-        style={{ display: 'none' }} 
-        accept=".pdf, .docx, .xlsx, .pptx"
-        multiple
-        onChange={handleFileChange} 
+      <div className="publisher-overlay">
+          <h1 className="publisher-title">Become a Publisher on Green Books</h1>
+          <p className="publisher-text">
+              Help digitize the university curriculum by publishing lecture notes, course materials, 
+              and research papers. Your contributions will not only support the learning of future students and researchers but also help in the global effort of forest conservation.
+          </p>
+          <button className="publish-button" 
+          onClick={isSignedIn ? () => {setIsModalOpen1(true)} : openModal}
+          >Select your documents</button>
+          <input
+              id='file-input'
+              style={{display: 'none'}}
+              accept='.pdf, .pptx, .ppt, .xlsx, .xls, .docx, .doc'
+              type='file'
+              multiple
+              onChange={handleFileChange}
+          />
+      </div>  
+      <div className='progress-modal'>
+        <div className='progress-content'>
+        {uploadProgress.filter(({ fileName }) => !completedFiles.includes(fileName)).length > 0 ? (
+          uploadProgress
+            .filter(({ fileName }) => !completedFiles.includes(fileName)) // Show only files not dismissed
+            .map(({ fileName, progress }, index) => (
+              <ProgressBar
+                key={fileName}
+                fileName={fileName}
+                progress={progress}
+                onDismiss={() => handleDismiss(fileName)}
+              />
+            ))
+        ) : (
+          <p>No ongoing uploads</p> // Optional: message when there are no uploads
+        )}
+        </div>
+      
+      </div>       
+      <div className="publisher-features">
+          <div className="feature-box">
+              <FontAwesomeIcon icon={faBook} className='feature-icon' />
+              <p>Digitize Your Curriculum</p>
+          </div>
+          <div className="feature-box">
+              <FontAwesomeIcon icon={faLeaf} className='feature-icon' />
+              <p>Earn Carbon Footprints</p>
+          </div>
+          <div className="feature-box">
+              <FontAwesomeIcon icon={faFileAlt} className='feature-icon' />
+              <p>Preserve Knowledge</p>
+          </div>
+      </div>
+      <section className="manuscript-section">
+          <h2>Original Documents</h2>
+          <p className="manuscript-text">
+              Take comprehensive personal notes during your lecture sessions. At the end of the semester, scan and publish your complete manuscript to create original documents that you fully own the rights to. By contributing these "Original Documents," you not only assist others in their studies but also help protect forests by reducing paper use.
+          </p>
+      </section>
+      <div className="publisher-footer">
+          <h2>Let your imagination soar!</h2>
+          <p>This section is dedicated to creative writing. 
+            Literature is a major key in any strong civilization and 
+            we see it fit to encourage creative writing by providing you with a white canvas for you to paint with
+            perspective, from scratch. You may not know what you are capable of :)  </p>
+            
+          <button className="contribute-button" 
+          onClick={isSignedIn ? 
+          () => {navigate('/blogEditor')} : openModal}> + Create New Post</button>
+      </div>
+      <video className="publisher-background-video" autoPlay loop muted>
+          <source src="your-background-video.mp4" type="video/mp4" />
+      </video>
+      <input 
+      id="file-input" 
+      type="file" 
+      style={{ display: 'none' }} 
+      accept=".pdf, .docx, .xlsx, .pptx"
+      multiple
+      onChange={handleFileChange} 
       />
 
       {isModalOpen && (
         <SignIn/>
       )}
+
 
       {showModal && (
         <div className="modal">
@@ -492,75 +518,48 @@ const signUpUser = async (userData) => {
             <button className="close-button" onClick={handleCloseModal}>
               &times;
             </button>
-
-        <div style={{display: 'flex', flexDirection: 'row'}}>
-            {
-            selectedFiles.length > 1 && (
-                  <button 
-                    type="button" 
-                    className="scroll-button" 
-                    onClick={handlePrev}
-                    disabled={currentIndex === 0}
-                  >
-                    &lt;
-                  </button>
-                )
-            }
-
-            <h1 style={{color: 'black', width: '80vh', justifyContent: 'center'}}>{selectedFiles[currentIndex].name}</h1>
-
-            {
-            selectedFiles.length > 1 && (
-                  <button 
-                    type="button" 
-                    className="scroll-button" 
-                    onClick={handleNext}
-                    disabled={currentIndex === selectedFiles.length - 1}
-                  >
-                    &gt;
-                  </button>
-                )
-            }
-        </div>
             
+            <div ref={topRef}></div>
 
             <form onSubmit={handleUpload}>
-              <div className="form-group" style={{marginBottom: '25px'}}>
-                <h3 htmlFor="school-select" style={{color: 'white'}}>Select School:</h3>
-                <p style={{color: 'tomato'}}>Note: You can only publish in one school at a time. </p>
+              <div style={{marginBottom: '25px', width: '100%', alignItems: 'center'}}>
+                <h3 style={{color: 'white', backgroundColor: 'black', padding: '10px'}}>{selectedFiles[currentIndex].name}</h3>
+                <p style={{color: 'aquamarine'}}>Note: All selected documents are published in one school at a time.</p>
 
-                <select 
-                  id="school-select"
-                  value={selectedSchool}
-                  onChange={handleSchoolChange}
-                >
-                  <option value="">-select a school-</option>
-                  {Object.keys(schoolToIndexMap).map((school, index) => (
-                    <option key={index} value={school}>{school}</option>
-                  ))}
-                </select>
-                </div>
+              
 
-              {selectedSchool && (
-                <div className="form-group">
-                  <h3 htmlFor="department-select" style={{color: 'white'}}>Select Department:</h3>
+                <h2 htmlFor="school-select" style={{color: 'white', marginTop: '20px'}}>Select School:</h2>
+                <div className='form-group'>
                   <select 
-                    id="department-select"
-                    value={fileDetails[currentIndex].department}
-                    onChange={handleDepartmentChange}
+                    id="school-select"
+                    value={selectedSchool}
+                    onChange={handleSchoolChange}
                   >
-                    <option value="">-select a department-</option>
-                    {
-                        departmentList.map((department, index) => (
-                      <option key={index} value={department}>{department}</option>
+                    <option value="">-select a school-</option>
+                    {Object.keys(schoolToIndexMap).map((school, index) => (
+                      <option key={index} value={school}>{school}</option>
                     ))}
                   </select>
+
+                  {selectedSchool && (
+                    <div>
+                      <h3 htmlFor="department-select" style={{color: 'white', marginTop: '30px', marginBottom: '7px'}}>Select Department:</h3>
+                      <select 
+                        id="department-select"
+                        value={fileDetails[currentIndex].department}
+                        onChange={handleDepartmentChange}
+                      >
+                        <option value="">-select a department-</option>
+                        {departmentList.map((department, index) => (
+                          <option key={index} value={department}>{department}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
 
               <div className="document-display">
-                
-
                 <div className="document-preview">
                   {selectedFiles.length > 0 && (
                     <>
@@ -569,7 +568,7 @@ const signUpUser = async (userData) => {
                         alt="icon" 
                         className="document-icon"
                       />
-                        <h4 style={{color: 'white'}}> Describe the Document </h4>
+                      <h4 style={{color: 'aquamarine'}}> {`Describe this document: "${selectedFiles[currentIndex].name}"`} </h4>
                       <div>
                         <textarea
                           placeholder="Enter document description"
@@ -596,85 +595,122 @@ const signUpUser = async (userData) => {
                         </div>
                       </div>
 
+                      <h4 style={{marginBottom: '5px', color: 'white', marginTop: '10px'}}>Document Type</h4>
                       <div className="document-type-section">
-                      <div style={{display: 'flex', flexDirection: 'row'}}>
-            {
-                    selectedFiles.length > 1 && (
-                        <button 
-                            type="button" 
-                            className="scroll-button" 
-                            onClick={handlePrev}
-                            disabled={currentIndex === 0}
-                        >
-                            &lt;
-                        </button>
-                        )
-                    }
-
-                    <div style={{width: '65vh'}}>
-                    <h4 style={{marginBottom: '10px'}}>Document Type</h4>
-                        <div>
-                          <input 
-                            type="checkbox" 
-                            id="test-paper" 
-                            checked={fileDetails[currentIndex]?.isTestPaper || false}
-                            onChange={handleTestPaperChange}
-                          />
-                          <label htmlFor="test-paper">Past Test Paper</label>
+                        <div style={{display: 'flex', flexDirection: 'row', width: '80%', marginLeft: '35px'}}>
+                          <div style={{flex: '1'}}>
+                            <input 
+                              type="checkbox" 
+                              id="test-paper" 
+                              checked={fileDetails[currentIndex]?.isTestPaper || false}
+                              onChange={handleTestPaperChange}
+                            />
+                            <label htmlFor="test-paper">Past Test Paper</label>
+                          </div>
+                          <div style={{flex: '1'}}>
+                            <input 
+                              type="checkbox" 
+                              id="course-content" 
+                              checked={fileDetails[currentIndex]?.isCourseContent || false}
+                              onChange={handleCourseContentChange}
+                            />
+                            <label htmlFor="course-content">Course Content</label>
+                          </div>
                         </div>
-                        <div>
-                          <input 
-                            type="checkbox" 
-                            id="course-content" 
-                            checked={fileDetails[currentIndex]?.isCourseContent || false}
-                            onChange={handleCourseContentChange}
-                          />
-                          <label htmlFor="course-content">Course Content</label>
-                        </div>
-                    </div>
-
-                    {
-                    selectedFiles.length > 1 && (
-                        <button 
-                            type="button" 
-                            className="scroll-button" 
-                            onClick={handleNext}
-                            disabled={currentIndex === selectedFiles.length - 1}
-                        >
-                            &gt;
-                        </button>
-                        )
-                    }
-                </div>
-                        
                       </div>
                     </>
                   )}
                 </div>
-
-               
               </div>
+
+              {/* Document preview image selection */}
+              <div>
+                
+                {fileDetails[currentIndex].coverArt && (
+                  <div className="">
+                    <img 
+                    src={URL.createObjectURL(fileDetails[currentIndex].coverArt)} 
+                    alt="Preview" style={{ width: '100px', height: '100px', marginTop: '10px' }} 
+                    />
+                  </div>
+                )}
+
+              <h4>Cover art:</h4>
+                <input 
+                  type="file" 
+                  accept="image/*" 
+                  onChange={handleImageUpload} 
+                />
+              </div>
+
+               {/* Background color button */}
+               <button 
+                  type="button" 
+                  onClick={handleBackgroundColorChange} 
+                  style={{ 
+                    backgroundColor: fileDetails[currentIndex].backgroundColor,
+                     color: '#fff', padding: '10px', border: 'none', cursor: 'pointer' }}
+                >
+                  Change Background Color
+                </button>
 
               <div className="modal-actions">
-                <button type="submit">Upload</button>
                 <button onClick={handleCloseModal}>Cancel</button>
+                {selectedFiles.length > 1 && (
+                  <button 
+                    type="button" 
+                    style={currentIndex === 0 ? {backgroundColor : '#eee'} : {backgroundColor : '#0e0e0e'}}
+                    onClick={handlePrev}
+                    disabled={currentIndex === 0}
+                  >
+                    Prev
+                  </button>
+                )}
+
+                <p>{`${currentIndex + 1} of ${selectedFiles.length}`}</p>
+
+                {selectedFiles.length > 1 && (
+                  <button 
+                    type="button" 
+                    onClick={handleNext}
+                    style={currentIndex === selectedFiles.length - 1 ? {backgroundColor : '#eee'} : {backgroundColor : '#0e0e0e'}}
+                    disabled={currentIndex === selectedFiles.length - 1}
+                  >
+                    Next
+                  </button>
+                )}
+                <button type="submit">Upload</button>
               </div>
+
+               
             </form>
           </div>
         </div>
       )}
 
-      {uploadProgress
-        .filter(({ fileName }) => !completedFiles.includes(fileName)) // Show only files not dismissed
-        .map(({ fileName, progress }, index) => (
-          <ProgressBar
-            key={fileName}
-            fileName={fileName}
-            progress={progress}
-            onDismiss={() => handleDismiss(fileName)}
-          />
-      ))}
-
+      <Modal className='modal-overlay' open={isModalOpen1} onClose={() => setIsModalOpen1(false)}>
+                <Box className="modal-box">
+                    <h2 className="modal-title">Select upload type</h2>
+                    
+                    <Button 
+                        variant="contained" 
+                        color="primary" 
+                        style={{marginRight: '20px'}}
+                        onClick={() => { document.getElementById('file-input').click() 
+                          setIsModalOpen1(false) }} 
+                    >
+                        Documents
+                    </Button>
+                    <Button 
+                        variant="contained" 
+                        color="primary" 
+                        onClick={() => { document.getElementById('file-input').click() 
+                          setIsModalOpen1(false) }} 
+                    >
+                        Audio-visuals
+                    </Button>
+                </Box>
+      </Modal>
         </div>
     );
 };

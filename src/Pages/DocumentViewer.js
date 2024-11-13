@@ -16,8 +16,8 @@ const DocumentViewer = () => {
   const [numPages, setNumPages] = useState(null);
   const [pageNumber, setPageNumber] = useState(1); // Track current page number
   const [activeTab, setActiveTab] = useState(0); // 0 for Comments, 1 for Contributors
-  const [document, setDocument] = useState(null);
-  const [user, setUser] = useState(null);
+  let docResponse = null;
+  let publisherResponse = null;
 
   // useEffect(() => {
   //   // Fetch document data based on the documentId
@@ -36,20 +36,10 @@ const DocumentViewer = () => {
 
 
   useEffect(() => {
-    const fetchDocument = async () => {
-      try {
-        const response = await axios.get(`/api/documents/${id}`);
-        setDocument(response.data);
-      } catch (error) {
-        console.error('Error fetching document:', error);
-      }
-    };
-
     const fetchUserData = async (userId) => {
       try {
-          const publisher = await axios.get(`http://localhost:5000/api/users/${userId}`);
-        setUser(publisher.data);
-  
+        const publisher = await axios.get(`http://localhost:5000/api/users/${userId}`);
+        publisherResponse = publisher.data;  
       } catch (error) {
         console.error('Error fetching user data:', error);
         if (error.message === 'No token found') {
@@ -58,8 +48,18 @@ const DocumentViewer = () => {
       } 
     };
 
+    const fetchDocument = async () => {
+      try {
+        const response = await axios.get(`http://localhost:3500/api/documents/${id}`);
+        docResponse = response.data;
+        fetchUserData(docResponse.publisherId);
+      } catch (error) {
+        console.error('Error fetching document:', error);
+      }
+
+    };
+
     fetchDocument();
-    fetchUserData(document.publisher);
   }, [id]);
 
   const onDocumentLoadSuccess = ({ numPages }) => {
@@ -83,7 +83,7 @@ const DocumentViewer = () => {
       {/* Document viewer on the left */}
       <div style={{ flex: '3', padding: '20px', overflowY: 'scroll' }}>
         <Document
-          file={document ? document : `http://www.placeholderdocument.com/fix-this-later`} // API call to fetch the document
+          file={document ? document.fileUrl : `http://www.placeholderdocument.com/fix-this-later`} // API call to fetch the document
           onLoadSuccess={onDocumentLoadSuccess}
         >
           <Page pageNumber={pageNumber} />
@@ -100,7 +100,7 @@ const DocumentViewer = () => {
 
         {/* Conditional rendering based on active tab */}
         {activeTab === 0 && <CommentsSection scrollToPage={scrollToPage} />}
-        {activeTab === 1 && <ContributorsSection docId={id} document={document} user={user}/>}
+        {activeTab === 1 && <ContributorsSection docId={id} document={docResponse} user={publisherResponse}/>}
       </div>
     </div>
   );

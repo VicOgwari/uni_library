@@ -1,80 +1,98 @@
-/* BlogCanvas.css */
-
+/* Overall blog canvas container */
 .blog-canvas {
-    display: flex;
-    min-height: 100vh;
-    width: 100%;
-    background-color: #ffffff;
-  }
-  
-  .left-toolbar {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 20px;
-    background-color: #eeeeee;
-    width: 150px;
-  }
-  
-  .tool-button {
-    padding: 10px 15px;
-    margin-bottom: 10px;
-    background-color: #28a745;
-    color: white;
-    border: none;
-    border-radius: 5px;
-    cursor: pointer;
-  }
-  
-  .publish-btn {
-    background-color: #ff6347;
-  }
-  
-  .editor-container {
-    padding: 20px;
-    width: calc(100% - 150px);
-    background-color: #ffffff;
-  }
-  
-  .blog-title {
-    width: 100%;
-    border: none;
-    border-bottom: 2px solid #cccccc;
-    margin-bottom: 20px;
-    padding: 10px;
-    font-weight: bold;
-  }
-  
-  .blog-content {
-    width: 100%;
-    min-height: 500px;
-    border: 1px solid #cccccc;
-    padding: 20px;
-    font-size: 16px;
-    margin-bottom: 20px;
-    overflow-y: auto;
-    white-space: pre-wrap;
-  }
-  
-  .inserted-image {
-    max-width: 100%;
-    margin: 10px 0;
-  }
-  
-  .save-btn {
-    padding: 10px 20px;
-    border: none;
-    border-radius: 5px;
-    cursor: pointer;
-    margin-top: 20px;
-    background-color: #ccc;
-    color: white;
-    position: fixed;
-    bottom: 30px;
-    right: 30px;
-  }
-  
-  .save-btn.unsaved {
-    background-color: #28a745;
-  }
-  
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+  height: 100vh;
+  background-color: #f9f9f9;
+}
+
+/* Toolbar styling */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px;
+  background-color: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.1);
+  width: 80%;
+  margin-bottom: 20px;
+}
+
+/* Toolbar buttons */
+.tool-button {
+  border: none;
+  background: none;
+  font-size: 1.5rem;
+  cursor: pointer;
+  color: #333;
+}
+
+/* Highlight publish button */
+.publish-btn {
+  color: #4caf50;
+}
+
+.editor-container {
+  background-color: #fff;
+  width: 80%;
+  padding: 20px;
+  border-radius: 8px;
+  box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.1);
+  display: flex;
+  flex-direction: column;
+}
+
+.blog-title {
+  font-size: 32px;
+  font-weight: bold;
+  margin-bottom: 15px;
+  padding: 10px;
+  width: 100%;
+  border: none;
+  outline: none;
+  border-bottom: 2px solid #ddd;
+}
+
+.blog-content {
+  min-height: 400px;
+  padding: 10px;
+  font-size: 18px;
+  outline: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  overflow-y: auto;
+  max-height: 500px;
+  word-wrap: break-word;
+  white-space: pre-wrap;
+  border-radius: 8px;
+}
+
+.blog-content p {
+  margin: 0; 
+  padding: 0; 
+}
+
+
+
+/* Style for inserted images */
+.inserted-image {
+  max-width: 30%;
+  height: auto;
+  margin: 10px;
+  display: inline-block;
+  resize: both;
+  overflow: auto;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+/* Add a border on image click */
+.inserted-image:focus {
+  border: 2px solid #007bff;
+}
+

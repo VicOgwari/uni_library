@@ -1,0 +1,41 @@
+.blog-post-view {
+  display: flex;
+}
+
+.blog-content-section {
+  width: 70%;
+  padding: 20px;
+}
+
+.interaction-panel {
+  width: 30%;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+}
+
+.like-dislike-section {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.comments-section {
+  margin-top: 20px;
+}
+
+.comments-list {
+  max-height: 300px;
+  overflow-y: auto;
+  margin-bottom: 10px;
+}
+
+.add-comment textarea {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.add-comment button {
+  display: block;
+  width: 100%;
+}

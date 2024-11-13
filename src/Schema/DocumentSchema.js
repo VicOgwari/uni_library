@@ -1,13 +1,52 @@
 const mongoose = require('mongoose');
 
-// Reply Schema
+const userSchema = new mongoose.Schema({
+  // General user information
+  name: { type: String, required: true },
+  email: { type: String, required: true, unique: true },
+  picture: { type: String, default: "" }, // Profile image URL
+  university: { type: String, default: ""},
+  school: { type: String, default: ""},
+  department: { type: String, default: ""},
+  bio: { type: String, default: 'No bio available' },
+  isVerified: { type: Boolean, default: false },
+  location: { type: String, default: 'Not available' },
+  documentsContributed: { type: Number, default: 0 },
+  videosContributed: { type: Number, default: 0 },
+  badges: { type: Number, default: 0 },
+  recentActivity: [{ title: String, date: Date }],
+
+  // Authentication-related fields
+  googleId: { type: String, unique: true, sparse: true }, // Sparse allows it to be optional
+  passwordHash: { type: String }, // For password-based sign-in
+  oauthProvider: { type: String }, // If signed in with another OAuth provider (e.g., Facebook, GitHub)
+  
+  // Social information
+  followers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+  following: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+
+  contributions: [
+    {
+      date: { type: Date },
+      count: { type: Number },
+      documentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Document' }, // Optional
+    },
+  ], // Contribution tracker data
+  recentActivity: [{
+    title: { type: String, required: true },
+    type: {type: String, require: true},
+    documentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Document', required: true },
+    fileUrl: { type: String, required: true },
+    uploadedAt: { type: Date, default: Date.now },
+  }], //
+}, { timestamps: true });
+
 const replySchema = new mongoose.Schema({
   text: { type: String, required: true },
   author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   createdAt: { type: Date, default: Date.now }
 });
 
-// Comment Schema
 const commentSchema = new mongoose.Schema({
   text: { type: String, required: true },
   author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -15,9 +54,12 @@ const commentSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now }
 });
 
-// Document Schema
 const DocumentSchema = new mongoose.Schema({
     title: {
+      type: String,
+      required: true
+    },
+    type: {
       type: String,
       required: true
     },
@@ -25,8 +67,13 @@ const DocumentSchema = new mongoose.Schema({
       type: String,
       required: true
     },
-    publisher: {
+    publisherId: {
       type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true
+    },
+    publisher: {
+      type: String,
       ref: 'User',
       required: true
     },
@@ -34,15 +81,22 @@ const DocumentSchema = new mongoose.Schema({
       type: String, // URL to the file location
       required: true
     },
+    coverArt: {
+
+    },
+    backgroundColor: {
+      type: String, 
+      required: true
+    },
     school: {
-      type: String, // Name of the selected school
+      type: String, 
       required: true
     },
     department: {
-      type: String, // Name of the selected department
+      type: String, 
       required: true
     },
-    levels: [String], // E.g. Yr1, Yr2, Yr3, etc.
+    levels: [String], 
     isTestPaper: {
       type: Boolean,
       default: false
@@ -51,8 +105,10 @@ const DocumentSchema = new mongoose.Schema({
       type: Boolean,
       default: false
     },
-    fileHash: { type: String, required: true, unique: true },
-    // Metadata for contributors
+    fileHash: { 
+      type: String, 
+      required: true, 
+      unique: true },
     contributors: [
       {
         user: {
@@ -81,8 +137,165 @@ const DocumentSchema = new mongoose.Schema({
     }
   });
   
-  // Create a model from the schema
-  const Document = mongoose.model('Document', DocumentSchema);
+const generalDataSchema = new mongoose.Schema({
+  universities: { type: [String], default: [] },
+  schools: { type: [String], default: [] },
+  departments: { type: [String], default: [] },
+  bookCount: { type: Number },
+  userCount: { type: Number }
+});
+
+// Static method to add school and department to the list if they don't already exist
+generalDataSchema.statics.updateSchoolAndDepartment = async function (school, department) {
+  const data = await this.findOne({}) || new this({});
+
+  if (school && !data.schools.includes(school)) {
+    data.schools.push(school);
+  }
+  
+  if (department && !data.departments.includes(department)) {
+    data.departments.push(department);
+  }
+
+  await data.save();
+};
+generalDataSchema.methods.incrementUserCount = function () {
+  this.userCount += 1;
+  return this.save();
+};
+generalDataSchema.methods.incrementBookCount = function () {
+  this.bookCount += 1;
+  return this.save();
+};
+
+const blogSchema = new mongoose.Schema({
+  title: {
+    type: String,
+    required: true,
+    trim: true,
+  },
+  content: {
+    type: String,
+    required: true,
+  },
+  backgroundColor: {
+    type: String,
+    required: true,
+  },
+  fontSize: {
+    type: Number,
+    required: true,
+  },
+  images: [
+    {
+        url: { type: String, required: true },
+        altText: { type: String, default: 'Blog image' },
+    }
+  ],
+  author: {
+    type: String,
+    required: true,
+  },
+  authorId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true,
+  },
+  viewCount: {
+    type: Number,
+    default: 0,
+  },
+  commentCount: {
+    type: Number,
+    default: 0,
+  },
+  likeCount: {
+    type: Number,
+    default: 0,
+  },
+  likedBy: [
+    {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    }
+  ],
+  dislikedBy: [
+    {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    }
+  ],
+  dislikeCount: {
+    type: Number,
+    default: 0,
+  },
+  tags: [
+    {
+      type: String,
+    },
+  ],
+  isPublished: {
+    type: Boolean,
+    default: false,
+  },
+  finalized: {
+    type: Boolean,
+    default: false,
+  },
+  publishDate: {
+    type: Date,
+    default: null,
+  },
+  comments: [
+    {
+      text: { type: String, required: true },
+      author: { type: String, required: true }, // Optional: could also be user ID
+      timestamp: { type: Date, default: Date.now },
+    },
+  ],
+}, { timestamps: true });
+
+// Increment view count
+blogSchema.methods.incrementViewCount = function () {
+  this.viewCount += 1;
+  return this.save();
+};
+
+// Increment and decrement like/dislike counts
+blogSchema.methods.incrementLikeCount = function () {
+  this.likeCount += 1;
+  return this.save();
+};
+
+blogSchema.methods.incrementDislikeCount = function () {
+  this.dislikeCount += 1;
+  return this.save();
+};
+
+// Toggle finalized status
+blogSchema.methods.toggleFinalized = function () {
+  this.finalized = !this.finalized;
+  return this.save();
+};
+
+// Update comment count
+blogSchema.methods.updateCommentCount = function (count) {
+  this.commentCount = count;
+  return this.save();
+};
+
+// Publish blog post
+blogSchema.methods.publish = function () {
+  this.isPublished = true;
+  this.publishDate = new Date();
+  return this.save();
+};
+
+
+// Create a general data schema model
+const GeneralData = mongoose.model('GeneralData', generalDataSchema)
+// Create a model from the schema
+const Document = mongoose.model('Document', DocumentSchema);
 
 // Comment Model (optional)
 const Comment = mongoose.model('Comment', commentSchema);
@@ -90,9 +303,17 @@ const Comment = mongoose.model('Comment', commentSchema);
 // Reply Model (optional)
 const Reply = mongoose.model('Reply', replySchema);
 
+// User Model
+const User = mongoose.model('User', userSchema);
+
+const Blog = mongoose.model('Blog', blogSchema);
+
 // Exporting the models
 module.exports = {
+  User,
   Document,
   Comment,
-  Reply
+  Reply,
+  GeneralData,
+  Blog
 };

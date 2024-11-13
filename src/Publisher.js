@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { storage } from './friebaseConfig';
-import './DocumentUpload.css'; 
 import ProgressBar from './ProgressBar';
+// import './DocumentUpload.css'; 
 
 const Publisher = () => {
   const [fileDetails, setFileDetails] = useState([]);

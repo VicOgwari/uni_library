@@ -204,7 +204,7 @@ const Studio = () => {
                         Confirm Titles
                     </Button>
                 </Box>
-            </Modal>
+        </Modal>
 
         </div>
     );

@@ -10,6 +10,7 @@ import DocumentUpload from "./DocumentUpload"
 import DocUploader from "./Training/DocUploader"
 import { Routes, Route } from "react-router-dom"
 import Studio from "./Pages/Studio"
+import BlogEditor from "./Pages/BlogEditor"
 import DocumentView from "./Pages/DocumentView"
 import SignIn from "./Pages/SignIn"
 import Home from "./Home"
@@ -26,74 +27,22 @@ import SignIn1 from "./Auth/SignIn"
 import DocSorting from "./Pages/DocSorting"
 import axios from "axios"
 import { jwtDecode } from "jwt-decode"
+import VideoUploadModal from "./VideoUploadModal"
+import EditProfilePage from "./Pages/EditProfilePage"
+import BlogPostView from "./Pages/BlogPostView"
 // const jwt = require('jsonwebtoken');
 // require('dotenv').config()
 
 
 function App() {
 
-  const handleNameChange = () => {
-    const names = ["Victor", "Michelle", "Abigael", "Evans"]
-    const rand = Math.floor(Math.random() * 4)
+  let userId;
+  const token = localStorage.getItem('token');
+   
+  if (token) {
+    const decoded = jwtDecode(token);
+    userId = decoded.userId;
   }
-
-  const handleClick1 = () => {
-    console.log("Button was clicked!")
-  }
-
-  const handleClick2 = (name) => {
-    console.log(`${name} was clicked!`)
-  } 
-
-  const handleClick3 = (e) => {
-    console.log(e.target.innerText)
-  }
-
-  const document = {
-    title: "Special topics in Biochemistry",
-    year: "2012",
-    type: "PPTX",
-    poster: "http://..."
-  }
-  const document1 = {
-    title: "Circuit Theory",
-    year: "2009",
-    type: "PDF",
-    poster: "http://..."
-  }
-  const document2 = {
-    title: "Project Management",
-    year: "2002",
-    type: "WORD",
-    poster: "http://..."
-  }
-
-  const containerStyle = {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', // Responsive grid
-    gap: '20px', // Space between grid items
-    justifyContent: 'center',
-    padding: '20px',
-  };
-
-  const departments = [
-    {
-      name: "Electrical & Electronics Engineering",
-      documents: [
-        { title: "Document 1", image: "/path/to/image1.jpg" },
-        { title: "Document 2", image: "/path/to/image2.jpg" },
-        // Add more documents here
-      ],
-    },
-    {
-      name: "Civil Engineering",
-      documents: [
-        { title: "Document A", image: "/path/to/imageA.jpg" },
-        { title: "Document B", image: "/path/to/imageB.jpg" },
-      ],
-    },
-    // Add more departments here
-  ];
 
 
   return (
@@ -101,11 +50,14 @@ function App() {
       <Header/>
       {/* <LectureRecording/> */}
       <Routes>
-          <Route exact path="/" element={<Home />} />
+          <Route exact path="/" element={<Home/>} />
           <Route path="/library" element={<Library/>} />
           <Route path="/studio" element={<Studio />} />
           <Route path="/publisher" element={<Publisher/>} />
+          <Route path="/blogEditor/:blogId?" element={<BlogEditor userId={userId} />} />
+          <Route path="/blogPost/:blogId" element={<BlogPostView/>} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/editProfile" element={<EditProfilePage/>} />
           <Route path="/departmentShelf/:school" element={<DepartmentShelf />} />
           <Route path="/lecture/:title" element = {<LectureRecording/>} />
           <Route path="/document/:id" element = {<DocumentViewer/>} />

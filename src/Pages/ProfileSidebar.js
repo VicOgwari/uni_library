@@ -5,7 +5,7 @@ import './ProfileSidebar.css';
 
 const ProfileSidebar = ({ 
   profileImage, name, bio, documentsContributed, badges, 
-  email, title, recentActivity, location, isFollowing, handleFollow 
+  email, title, recentActivity, location, isFollowing, handleFollow, hideFollowButton 
 }) => {
   const navigate = useNavigate(); // or `useNavigate` for React Router v6
 
@@ -33,7 +33,7 @@ const ProfileSidebar = ({
           <h2>{name}</h2>
           <p>Bio: {bio || 'No bio available'}</p>
           <button onClick={handleFollow}>
-            {isFollowing ? 'Unfollow' : 'Follow'}
+              {isFollowing ? 'Unfollow' : 'Follow'}
           </button>
         </div>
       </div>
@@ -62,7 +62,10 @@ const ProfileSidebar = ({
           ) : (
             <p>No recent activity available.</p>
           )}
-          <button onClick={handleLogout}>Log Out</button>
+          <div>
+            <button onClick={() => {navigate('/editProfile')}} style={{marginRight: '15px'}}>Edit Profile</button>
+            <button onClick={handleLogout}>Log Out</button>
+          </div>
 
         </div>
       </div>

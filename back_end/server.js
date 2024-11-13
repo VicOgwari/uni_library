@@ -1,23 +1,23 @@
 const express = require('express');
 const mongoose = require('mongoose');
-const { GridFSBucket } = require('mongodb')
 const CloudConvert = require('cloudconvert');
 const fs = require('fs');
 const path = require('path');
 const multer = require('multer')
 const cors = require('cors')
+const authenticateUser = require('../src/Middleware/authenticateUser')
 const { initializeApp, applicationDefault } = require('firebase-admin/app');
-const { Document } = require('../src/Schema/DocumentSchema'); // Adjust the path as necessary
+const { User, Document, Blog } = require('../src/Schema/DocumentSchema'); 
 
-// Initialize Firebase Admin SDK
 initializeApp({
   credential: applicationDefault(), // Or use service account key
-  storageBucket: 'green-books-21d43.appspot.com' // Replace with your storage bucket URL
+  storageBucket: 'green-books-21d43.appspot.com' 
 });
 
 
 const app = express();
-app.use(cors())
+app.use(express.json());
+app.use(cors({ origin: 'http://localhost:3000' })); // or '*' to allow all origins
 
 
 // MongoDB connection
@@ -30,31 +30,46 @@ mongoose.connect('mongodb://localhost:27017/document-upload',
 
 
 
-
-// Setup Multer to store files in memory
-const storage = multer.memoryStorage();
-const upload = multer({ storage });
-
-
 // POST route for uploading documents
 // Backend route (e.g., in Express.js)
 app.post('/api/documents', async (req, res) => {
-  const { title, description, publisherId, fileUrl, school, department, levels, isTestPaper, isCourseContent } = req.body;
+  const { title, description, publisherId, publisher, 
+    fileHash, fileUrl, school, department, levels, 
+    isTestPaper, isCourseContent, backgroundColor, coverArt, type } = req.body;
 
   try {
     const newDocument = new Document({
       title,
       description,
       publisherId,
+      publisher,
       fileUrl,
+      fileHash,
       school,
       department,
       levels,
+      backgroundColor,
+      coverArt,
       isTestPaper,
-      isCourseContent
+      isCourseContent, 
+      type
     });
 
+
     await newDocument.save();
+
+    const user = await User.findById(publisherId).select('-password'); // Exclude password field
+
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }    
+    user.documentsContributed += 1;
+    user.recentActivity.push({
+      title: newDocument.title,
+      date: new Date(), 
+    });
+    await user.save();
+
     res.status(201).send('Document metadata saved successfully');
   } catch (error) {
     console.error('Error saving document metadata:', error);
@@ -86,18 +101,36 @@ app.get('/api/check-duplicate', async (req, res) => {
   }
 });
 
-
-// app.get('/api/documents/:id', (req, res) => {
-//   const documentId = new mongoose.Types.ObjectId(req.params.id);
+// GET endpoint to retrieve documents by school
+app.get('/api/documents', async (req, res) => {
+  const { school } = req.query; // Extract the school query parameter
   
-//   gfs.find({ _id: documentId }).toArray((err, files) => {
-//     if (!files || files.length === 0) {
-//       return res.status(404).json({ error: 'No document found' });
-//     }
+  try {
+    // Fetch documents matching the school, or all documents if no school is specified
+    const query = school ? { school } : {}; // Filters documents by school if provided
+    const documents = await Document.find(query);
+    
+    res.status(200).json(documents); // Send the found documents as a response
+  } catch (error) {
+    console.error("Error fetching documents:", error);
+    res.status(500).json({ message: "Server error fetching documents" });
+  }
+});
 
-//     gfs.openDownloadStream(documentId).pipe(res);
-//   });
-// });
+app.get('/api/documents/:id', async (req, res) => {
+  try {
+    const document = await Document.findById(req.params.id);
+
+    if (!document) {
+      return res.status(404).json({ message: 'Document not found.' });
+    }
+
+    res.json(document); // Send back the document data
+  } catch (error) {
+    console.error("Error fetching document:", error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
 
 
 
@@ -162,7 +195,235 @@ app.post('/api/convert-to-pdf', upload1.single('file'), async (req, res) => {
    }
  }
 
+
+ app.post('/api/blogs', async (req, res) => {
+   try {
+     const { id, author, authorId, title, content, fontSize, backgroundColor, images } = req.body;
+     // Check if it's an update or a new post
+     let blog;
+     if (id) {
+       blog = await Blog.findByIdAndUpdate(
+         id,
+         { author, authorId, title, content, fontSize, backgroundColor, images },
+         { new: true }
+       );
+     } else {
+       blog = new Blog({ author, authorId, title, content, fontSize, backgroundColor, images });
+       await blog.save();
+     }
+ 
+     res.status(201).json({ message: 'Blog post saved successfully', blog });
+   } catch (error) {
+     console.error('Error saving blog post:', error);
+     res.status(500).json({ error: 'Failed to save blog post' });
+   }
+ });
+
+ app.get('/api/blogs', async (req, res) => {
+  try {
+    // Fetch all blogs from the database
+    const blogs = await Blog.find();
+   // const publishedBlogs = await Blog.find({ isPublished: true }).exec();
+
+    // Send the list of blogs back as a JSON response
+    res.status(200).json(blogs);
+  } catch (error) {
+    console.error('Error fetching blog posts:', error);
+    res.status(500).json({ error: 'Failed to retrieve blog posts' });
+  }
+});
+
+ app.get('/users/:userId/images', async (req, res) => {
+  try {
+    const userId = req.params.userId;
+
+    // Find all blog posts by the user
+    const blogs = await Blog.find({ userId });
+    
+    // Extract all unique image URLs from the user's blogs
+    const imageUrls = new Set();
+    blogs.forEach(blog => {
+      blog.images.forEach(url => imageUrls.add(url));
+    });
+
+    res.status(200).json({ images: Array.from(imageUrls) });
+  } catch (error) {
+    console.error('Error retrieving images:', error);
+    res.status(500).json({ error: 'Failed to retrieve images' });
+  }
+});
+
+app.patch('/api/blogs/:id/finalize', async (req, res) => {
+  try {
+    const blog = await Blog.findById(req.params.id);
+    if (!blog) return res.status(404).json({ message: "Blog not found" });
+    
+    blog.finalized = true;
+    await blog.save();
+    res.json({ message: "Blog finalized successfully" });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+app.patch('/api/blogs/:id/publish', async (req, res) => {
+  try {
+    const blog = await Blog.findById(req.params.id);
+    if (!blog) return res.status(404).json({ message: "Blog not found" });
+    if (!blog.finalized) return res.status(400).json({ message: "Blog must be finalized before publishing." });
+
+    blog.isPublished = true;
+    blog.publishDate = new Date();
+    await blog.save();
+    res.json({ message: "Blog published successfully" });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+    console.log("Error:", error);
+  }
+});
+
+app.get('/api/blogs/:id', async (req, res) => {
+  try {
+    const blog = await Blog.findById(req.params.id);
+
+    if (!blog) {
+      return res.status(404).json({ message: 'Blog not found' });
+    }
+
+    res.json(blog); // Send back the blog data
+  } catch (error) {
+    console.error("Error fetching blog:", error);
+    res.status(500).json({ message: 'Server error' });
+    console.log("Blog Error:", error);
+
+  }
+}); 
+
+// PATCH /api/blogs/:blogId/like
+app.patch('/api/blogs/:blogId/like', async (req, res) => {
+  const { userId } = req.body;
+  try {
+    const blog = await Blog.findById(req.params.blogId);
+    if (!blog) return res.status(404).json({ message: 'Blog not found' });
+
+    // Check if the user already liked the blog
+    const hasLiked = blog.likedBy.includes(userId);
+    const hasDisliked = blog.dislikedBy.includes(userId);
+
+    if (hasLiked) {
+      // Remove like
+      blog.likedBy.pull(userId);
+      blog.likeCount -= 1;
+    } else {
+      // Add like
+      blog.likedBy.push(userId);
+      blog.likeCount += 1;
+
+      // If disliked, remove dislike
+      if (hasDisliked) {
+        blog.dislikedBy.pull(userId);
+        blog.dislikeCount -= 1;
+      }
+    }
+
+    await blog.save();
+    res.json({ likeCount: blog.likeCount, dislikeCount: blog.dislikeCount });
+  } catch (error) {
+    res.status(500).json({ message: 'Error liking the blog', error });
+  }
+});
+
+// PATCH /api/blogs/:blogId/dislike
+app.patch('/api/blogs/:blogId/dislike', async (req, res) => {
+  const { userId } = req.body;
+  try {
+    const blog = await Blog.findById(req.params.blogId);
+    if (!blog) return res.status(404).json({ message: 'Blog not found' });
+
+    const hasDisliked = blog.dislikedBy.includes(userId);
+    const hasLiked = blog.likedBy.includes(userId);
+
+    if (hasDisliked) {
+      // Remove dislike
+      blog.dislikedBy.pull(userId);
+      blog.dislikeCount -= 1;
+    } else {
+      // Add dislike
+      blog.dislikedBy.push(userId);
+      blog.dislikeCount += 1;
+
+      // If liked, remove like
+      if (hasLiked) {
+        blog.likedBy.pull(userId);
+        blog.likeCount -= 1;
+      }
+    }
+
+    await blog.save();
+    res.json({ likeCount: blog.likeCount, dislikeCount: blog.dislikeCount });
+  } catch (error) {
+    res.status(500).json({ message: 'Error disliking the blog', error });
+  }
+});
+
+
+// Add a comment
+app.post('/api/blogs/:blogId/comment', async (req, res) => {
+  try {
+    const { text, author } = req.body;
+    const blog = await Blog.findById(req.params.blogId);
+    const newComment = { text, author };
+    blog.comments.push(newComment);
+    blog.commentCount += 1;
+    await blog.save();
+    res.status(201).json(newComment);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to add comment' });
+  }
+});
+
+app.patch('/api/blogs/:blogId/view', async (req, res) => {
+  const { blogId } = req.params;
+
+  try {
+    const blog = await Blog.findById(blogId);
+    if (!blog) {
+      return res.status(404).json({ message: 'Blog not found' });
+    }
+
+    blog.viewCount += 1;
+    await blog.save();
+
+    res.json({ viewCount: blog.viewCount });
+  } catch (error) {
+    console.error('Error updating view count:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+
+app.get('/user/:userId/content', async (req, res) => {
+  const { userId } = req.params;
+
+  try {
+    // Fetch documents, videos, and blogs based on userId
+    const documents = await Document.find({ userId, type: { $ne: 'video' } });
+    const videos = await Document.find({ publisherId: userId, type: 'video' });
+    const blogs = await Blog.find({ authorId: userId });
+    // Combine all content into a single response object
+    const userContent = {
+      documents,
+      videos,
+      blogs,
+    };
+
+    res.status(200).json(userContent);
+  } catch (error) {
+    console.error('Error fetching user content:', error);
+    res.status(500).json({ error: 'An error occurred while fetching content.' });
+  }
+});
+
 app.listen(3500, () => {
   console.log('Server is running on port 3500');
 });
-

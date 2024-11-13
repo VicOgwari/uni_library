@@ -1,5 +1,7 @@
 .progress-bar-container {
   margin: 10px 0;
+  align-items: center;
+  
 }
 .progress-bar {
   height: 20px;
