@@ -5,7 +5,7 @@ import axios from 'axios';
 import { jwtDecode } from 'jwt-decode';
 
 
-const VideoUploadModal = ({ showModal, handleCloseModal, videoFile }) => {
+const VideoUploadModal = ({ showModal, handleCloseModal, videoFile, setUploadProgress }) => {
   const [selectedSchool, setSelectedSchool] = useState('');
   const [selectedDepartment, setSelectedDepartment] = useState('');
   const [title, setTitle] = useState('');
@@ -16,7 +16,6 @@ const VideoUploadModal = ({ showModal, handleCloseModal, videoFile }) => {
   const [unitTitle, setUnitTitle] = useState('');
   const [university, setUniversity] = useState('');
   const [uploading, setUploading] = useState(false); // New state for tracking upload progress
-  const [uploadProgress, setUploadProgress] = useState([]); // Array to store progress for each file
 
 
   // Retrieve the university from local storage on component mount
@@ -165,9 +164,9 @@ const VideoUploadModal = ({ showModal, handleCloseModal, videoFile }) => {
               &times;
             </button>
 
-            <div style={{width: '230px', height: '150px', backgroundColor: 'plum', marginLeft: '120px'}}>
-            <video className="publish-video" autoPlay loop muted>
-                <source src="your-background-video.mp4" type="video/mp4" />
+            <div style={{width: '100%', height: '200px', backgroundColor: 'black', justifyContent: 'center'}}>
+            <video style={{width: '300px', height: '100%', justifyContent: 'center'}} className="publish-video" controls autoPlay loop >
+                <source src={URL.createObjectURL(videoFile)} type="video/mp4" />
             </video>
 
             </div>

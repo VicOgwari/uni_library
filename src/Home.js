@@ -5,7 +5,7 @@ import axios from 'axios';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faEye, faThumbsDown, faThumbsUp } from '@fortawesome/free-solid-svg-icons';
 
-const Home = () => {
+const Home = ({schools}) => {
   const navigate = useNavigate();
   const [blogPosts, setBlogPosts] = useState([]);
 
@@ -45,61 +45,60 @@ const openPost = (blogId) => {
 
           }}>Explore the Library</button>
         </div>
+
+        <div className='categories'>
+        {
+        Object.keys(schools).map((school, index) => (
+          <div className="category-card" key={index}>
+            <img src={schools[school].imageSrc} alt="Engineering" />
+            <h3>{school}</h3>
+          </div>
+          ))
+      }
+        </div>
       </section>
 
-      {/* Featured categories */}
-      <section className="categories">
-        <div className="category-card">
-          <img src="https://via.placeholder.com/100" alt="Engineering" />
-          <h3>Engineering</h3>
-        </div>
-        <div className="category-card">
-          <img src="https://via.placeholder.com/100" alt="Business" />
-          <h3>Business</h3>
-        </div>
-        <div className="category-card">
-          <img src="https://via.placeholder.com/100" alt="Medicine" />
-          <h3>Medicine</h3>
-        </div>
-        <div className="category-card">
-          <img src="https://via.placeholder.com/100" alt="Law" />
-          <h3>Law</h3>
+  
+
+      <div className='categories'>
+
+      {/* Testimonials section */}
+      <section className="testimonials">
+        <h2>Partners</h2>
+        <div className="testimonials-container">
+          <div className="testimonial-card">
+            <img src="https://via.placeholder.com/80" alt="User 1" />
+            <p>"It's quite simple. Let's make university curriculum education freely accessible. We might unlock unexpected treasures inside the ranks of the people."</p>
+            <h4>- yNote Studios. </h4>
+          </div>
+          <div className="testimonial-card">
+            <img src="https://via.placeholder.com/80" alt="User 2" />
+            <p>"Books are made of pages. Pages are made of trees. It's a long shot but to spare the trees we might have to digitize the books."</p>
+            <h4>- Green Books </h4>
+          </div>
         </div>
       </section>
 
       {/* How it works section */}
       <section className="how-it-works">
-        <h2>How It Works</h2>
+        <h2>What to expect</h2>
         <div className="steps-container">
           <div className="step">
-            <h4>Step 1</h4>
-            <p>Sign up and create your profile.</p>
+            <h4 style={{color: 'white'}}>Library</h4>
+            <p>You can get and publish university material inside the vast and conveniently sectioned library.</p>
           </div>
           <div className="step">
-            <h4>Step 2</h4>
-            <p>Browse or search for educational materials.</p>
+            <h4 style={{color: 'white'}}>Studio</h4>
+            <p>Produce your very own high quality audio-visual lectures using the elaborate studio designed to provide a teaching environment. </p>
           </div>
           <div className="step">
-            <h4>Step 3</h4>
-            <p>Download or contribute your documents.</p>
+            <h4 style={{color: 'white'}}>Publisher</h4>
+            <p>The objective here is to de-centralize the classroom and digitize the university curriculum. You can publish university material (documents & lectures) for other researchers to find them. </p>
           </div>
-        </div>
-      </section>
-
-      {/* Testimonials section */}
-      <section className="testimonials">
-        <h2>What Our Users Say</h2>
-        <div className="testimonials-container">
-          <div className="testimonial-card">
-            <img src="https://via.placeholder.com/80" alt="User 1" />
-            <p>"The library helped me access resources I couldn't find anywhere else."</p>
-            <h4>- Jane Doe</h4>
-          </div>
-          <div className="testimonial-card">
-            <img src="https://via.placeholder.com/80" alt="User 2" />
-            <p>"A valuable resource for self-study and research."</p>
-            <h4>- John Smith</h4>
-          </div>
+          {/* <div className="step">
+            <h4 style={{color: 'white'}}>Blog posts</h4>
+            <p>For literature lovers and news writers, we have provided a writing canvas where ideas can flow freely. Begin your blogging journey with us.</p>
+          </div> */}
         </div>
       </section>
 
@@ -122,9 +121,13 @@ const openPost = (blogId) => {
         </div>
       </section>
 
+      </div>
+      
+      
+
        {/* Blog section */}
        <section className="blog-section">
-        <h2>Blog posts</h2>
+        <h2 style={{color: 'white'}}>Popular stories</h2>
         <div className="blog-posts-container">
                 {blogPosts.length > 0 ? (
                     blogPosts.map((post, index) => (

@@ -7,7 +7,7 @@ const multer = require('multer')
 const cors = require('cors')
 const authenticateUser = require('../src/Middleware/authenticateUser')
 const { initializeApp, applicationDefault } = require('firebase-admin/app');
-const { User, Document, Blog } = require('../src/Schema/DocumentSchema'); 
+const { User, Document, Blog, GeneralData } = require('../src/Schema/DocumentSchema'); 
 
 initializeApp({
   credential: applicationDefault(), // Or use service account key
@@ -70,6 +70,9 @@ app.post('/api/documents', async (req, res) => {
     });
     await user.save();
 
+    const generalData = await GeneralData.findOne({}) || new GeneralData();
+    await generalData.incrementBookCount();
+    await generalData.incrementBooksBySchool(school);
     res.status(201).send('Document metadata saved successfully');
   } catch (error) {
     console.error('Error saving document metadata:', error);

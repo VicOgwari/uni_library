@@ -77,7 +77,7 @@ const SignIn = () => {
 
   const signUpUser = async (userData) => {
     try {
-      const response = await fetch('/auth/signup', {
+      const response = await fetch('http://localhost:5000/auth/signup', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

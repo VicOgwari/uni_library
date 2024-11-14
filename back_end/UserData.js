@@ -130,6 +130,9 @@ app.post('/auth/google', async (req, res) => {
   
         await user.save();
       }
+
+      const generalData = await GeneralData.findOne({}) || new GeneralData();
+      await generalData.incrementUserCount();
   
       // If the user exists, log them in (generate a token)
       const token = jwt.sign(
@@ -138,6 +141,7 @@ app.post('/auth/google', async (req, res) => {
         { expiresIn: '1h' }
       );
   
+      
       // Send the token back to the frontend
       res.status(200).json({ token, message: 'Google login successful' });
   
@@ -183,6 +187,8 @@ app.post('/api/edit-profile', upload.single('picture'), async (req, res) => {
       { new: true }
     );
     await GeneralData.updateSchoolAndDepartment(school, department);
+    const generalData = await GeneralData.findOne({}) || new GeneralData();
+    await generalData.incrementUsersBySchool(school);
     res.status(200).json({ message: 'Profile updated successfully', user: updatedUser });
   } catch (error) {
     console.error('Error updating profile:', error);

@@ -143,18 +143,21 @@ const BlogPostView = () => {
         <div className="interaction-panel">
             <div className='like-dislike-section'>
               <button
+                style={{backgroundColor: 'green'}}
                 className={`like-button ${userReaction === 'like' ? 'active' : ''}`}
                 onClick={() => handleReaction('like')}
               >
                 <FontAwesomeIcon icon={faThumbsUp} /> {likes}
               </button>
               <button
+                style={{backgroundColor: 'crimson'}}
                 className={`dislike-button ${userReaction === 'dislike' ? 'active' : ''}`}
                 onClick={() => handleReaction('dislike')}
               >
                 <FontAwesomeIcon icon={faThumbsDown} /> {dislikes}
               </button>
               <button
+                style={{backgroundColor: 'sienna'}}
                 className='share-button'
                 onClick={handleShare}
               >
@@ -164,13 +167,6 @@ const BlogPostView = () => {
             
           <div className="comments-section">
             <h2>Comments</h2>
-            <div className="comments-list">
-              {comments.map((comment, index) => (
-                <div key={index} className="comment">
-                  <p>{comment.text}</p>
-                </div>
-              ))}
-            </div>
 
             <div className="add-comment">
               <textarea
@@ -179,6 +175,14 @@ const BlogPostView = () => {
                 placeholder="Write a comment..."
               />
               <button onClick={handleAddComment}>Add Comment</button>
+            </div>
+
+            <div className="comments-list">
+              {comments.map((comment, index) => (
+                <div key={index} className="comment">
+                  <p>{comment.text}</p>
+                </div>
+              ))}
             </div>
           </div>
         </div>

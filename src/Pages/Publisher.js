@@ -10,8 +10,11 @@ import { Modal, Box, TextField, Button } from '@mui/material';
 import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import { storage } from '../friebaseConfig';
 import './Publisher.css';
+import VideoUploadModal from '../VideoUploadModal';
 
 const Publisher = () => {
+  const fileInputRef = useRef(null);
+  const [fileType, setFileType] = useState(''); 
   const [fileDetails, setFileDetails] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [userId, setUserId] = useState('');
@@ -27,6 +30,8 @@ const Publisher = () => {
   const [completedFiles, setCompletedFiles] = useState([]); // Track dismissed files
   const [uploading, setUploading] = useState(false); // New state for tracking upload progress
   const [previewImage, setPreviewImage] = useState(null);
+  const [showVideoModal, setShowVideoModal] = useState(false);
+  const [selectedVideoFile, setSelectedVideoFile] = useState(null);
   const navigate = useNavigate();
   const topRef = useRef(null); 
   useEffect(() => {
@@ -136,6 +141,22 @@ const Publisher = () => {
     }
     return color;
   }
+
+  const handleVideoChange = (e) => {
+    const file = e.target.files[0];
+    
+    if (file && file.type.startsWith('video/')) { // Check if selected file is a video
+      setSelectedVideoFile(file);
+      setShowVideoModal(true); // Show modal to enter details
+    } else {
+      alert('Please select a valid video file.');
+    }
+  };
+
+  const closeVideoModal = () => {
+    setShowVideoModal(false);
+    setSelectedVideoFile(null);
+  };
 
   const handleFileChange = async (e) => {
     const files = Array.from(e.target.files).filter(file =>
@@ -360,6 +381,13 @@ const Publisher = () => {
     }
   };
   
+
+  const handleFileInputClick = (type) => {
+    setFileType(type);
+    fileInputRef.current.accept = type === 'video' ? 'video/*' : '.pdf,.doc,.docx,.ppt,.pptx';
+    fileInputRef.current.click();
+    setIsModalOpen1(false);
+  };
   
  
 
@@ -436,14 +464,32 @@ const Publisher = () => {
           <button className="publish-button" 
           onClick={isSignedIn ? () => {setIsModalOpen1(true)} : openModal}
           >Select your documents</button>
-          <input
-              id='file-input'
-              style={{display: 'none'}}
-              accept='.pdf, .pptx, .ppt, .xlsx, .xls, .docx, .doc'
-              type='file'
+          
+          {
+            fileType === 'video' ? (
+              <input
+           id="file-input"
+           type="file"
+           ref={fileInputRef}
+           style={{ display: 'none' }}
+           accept={'video/*'}
+           onChange={handleVideoChange}
+         />
+            ) : (
+              <input
+              id="file-input"
+              type="file"
               multiple
+              ref={fileInputRef}
+              style={{ display: 'none' }}
+              accept={'.pdf,.doc,.docx,.ppt,.pptx'}
               onChange={handleFileChange}
-          />
+            />
+            )
+          }
+        
+       
+         
       </div>  
       <div className='progress-modal'>
         <div className='progress-content'>
@@ -688,6 +734,15 @@ const Publisher = () => {
         </div>
       )}
 
+    {showVideoModal && (
+        <VideoUploadModal
+          showModal={showVideoModal}
+          handleCloseModal={closeVideoModal}
+          videoFile={selectedVideoFile}
+          setUploadProgress={setUploadProgress}
+        />
+      )}
+
       <Modal className='modal-overlay' open={isModalOpen1} onClose={() => setIsModalOpen1(false)}>
                 <Box className="modal-box">
                     <h2 className="modal-title">Select upload type</h2>
@@ -696,16 +751,14 @@ const Publisher = () => {
                         variant="contained" 
                         color="primary" 
                         style={{marginRight: '20px'}}
-                        onClick={() => { document.getElementById('file-input').click() 
-                          setIsModalOpen1(false) }} 
+                        onClick={() => handleFileInputClick('document')} 
                     >
                         Documents
                     </Button>
                     <Button 
                         variant="contained" 
                         color="primary" 
-                        onClick={() => { document.getElementById('file-input').click() 
-                          setIsModalOpen1(false) }} 
+                        onClick={() => handleFileInputClick('video')} 
                     >
                         Audio-visuals
                     </Button>

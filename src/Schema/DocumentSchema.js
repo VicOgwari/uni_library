@@ -137,37 +137,61 @@ const DocumentSchema = new mongoose.Schema({
     }
   });
   
-const generalDataSchema = new mongoose.Schema({
-  universities: { type: [String], default: [] },
-  schools: { type: [String], default: [] },
-  departments: { type: [String], default: [] },
-  bookCount: { type: Number },
-  userCount: { type: Number }
-});
-
-// Static method to add school and department to the list if they don't already exist
-generalDataSchema.statics.updateSchoolAndDepartment = async function (school, department) {
-  const data = await this.findOne({}) || new this({});
-
-  if (school && !data.schools.includes(school)) {
-    data.schools.push(school);
-  }
+  const generalDataSchema = new mongoose.Schema({
+    universities: { type: [String], default: [] },
+    schools: { type: [String], default: [] },
+    departments: { type: [String], default: [] },
+    bookCount: { type: Number, default: 0 },
+    userCount: { type: Number, default: 0 },
+    booksBySchool: { type: Map, of: Number, default: {} },
+    usersBySchool: { type: Map, of: Number, default: {} }
+  });
   
-  if (department && !data.departments.includes(department)) {
-    data.departments.push(department);
-  }
-
-  await data.save();
-};
-generalDataSchema.methods.incrementUserCount = function () {
-  this.userCount += 1;
-  return this.save();
-};
-generalDataSchema.methods.incrementBookCount = function () {
-  this.bookCount += 1;
-  return this.save();
-};
-
+  // Static method to update school and department
+  generalDataSchema.statics.updateSchoolAndDepartment = async function (school, department) {
+    const data = await this.findOne({}) || new this({});
+    
+    if (school && !data.schools.includes(school)) {
+      data.schools.push(school);
+    }
+    
+    if (department && !data.departments.includes(department)) {
+      data.departments.push(department);
+    }
+  
+    await data.save();
+  };
+  
+  // Method to increment total user count
+  generalDataSchema.methods.incrementUserCount = function () {
+    this.userCount += 1;
+    return this.save();
+  };
+  
+  // Method to increment total book count
+  generalDataSchema.methods.incrementBookCount = function () {
+    this.bookCount += 1;
+    return this.save();
+  };
+  
+  // Method to increment book count for a specific school
+  generalDataSchema.methods.incrementBooksBySchool = function (school) {
+    if (!this.booksBySchool.has(school)) {
+      this.booksBySchool.set(school, 1); // Initialize count if school is not already in the map
+    } else {
+      this.booksBySchool.set(school, this.booksBySchool.get(school) + 1); // Increment count
+    }
+    return this.save();
+  };
+  generalDataSchema.methods.incrementUsersBySchool = function (school) {
+    if (!this.usersBySchool.has(school)) {
+      this.usersBySchool.set(school, 1); // Initialize count if school is not already in the map
+    } else {
+      this.usersBySchool.set(school, this.usersBySchool.get(school) + 1); // Increment count
+    }
+    return this.save();
+  };
+  
 const blogSchema = new mongoose.Schema({
   title: {
     type: String,
