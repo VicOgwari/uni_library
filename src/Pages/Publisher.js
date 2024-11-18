@@ -309,7 +309,7 @@ const Publisher = () => {
           // Create a reference for the file inside "library-documents"
           //const fileRef = ref(documentStorage, `library-documents/${file.name}`);
           const storageRef = ref(storage, `library-document-uploads/${file.name}-${Date.now()}`);
-          const uploadTask = uploadBytesResumable(storageRef, file);          
+          const uploadTask = uploadBytesResumable(storageRef, fileDetails[index].coverArt);          
       
           uploadTask.on(
             "state_changed",
@@ -450,7 +450,11 @@ const Publisher = () => {
  
   const scrollToTop = () => {
     topRef.current?.scrollIntoView({ behavior: 'smooth' });
-};
+  };
+
+  const createPost = () => {
+    window.open(`/blogEditor`, '_blank');
+  };
   
 
     return (
@@ -538,8 +542,7 @@ const Publisher = () => {
             perspective, from scratch. You may not know what you are capable of :)  </p>
             
           <button className="contribute-button" 
-          onClick={isSignedIn ? 
-          () => {navigate('/blogEditor')} : openModal}> + Create New Post</button>
+          onClick={isSignedIn ? createPost : openModal}> + Create New Post</button>
       </div>
       <video className="publisher-background-video" autoPlay loop muted>
           <source src="your-background-video.mp4" type="video/mp4" />
@@ -554,7 +557,7 @@ const Publisher = () => {
       />
 
       {isModalOpen && (
-        <SignIn/>
+        <SignIn closeModal={closeModal}/>
       )}
 
 

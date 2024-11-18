@@ -133,13 +133,7 @@ const renderItems = (items) => {
   return items.map((item, index) => (
     <DocumentCard
       key={index}
-      document={{
-        title: item.title,
-        image: item.image || `https://via.placeholder.com/100x100.png?text=${item.title}`,
-        publisher: item.publisher,
-        publisherId: item.publisherId,
-        docId: item._id,
-      }}
+      document={item}
       backgroundColor={item.backgroundColor || "#fff"}
     />
   ));

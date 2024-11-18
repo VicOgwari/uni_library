@@ -6,7 +6,7 @@
   padding: 1rem 2rem;
   background-color: #333;
   color: rgb(57, 231, 133);
-  position: sticky; /* Make the header sticky */
+  /* position: sticky;  */
   top: 0; /* Stick to the top */
   z-index: 1000; /* Ensure it stays above other content */
 }
@@ -64,5 +64,5 @@
 
 /* New styling for profile item */
 .profile-item a.active {
-  color: #42a5f5; /* Customize the color when active */
+  color: 'wheat'; /* Customize the color when active */
 }

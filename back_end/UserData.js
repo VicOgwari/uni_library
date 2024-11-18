@@ -10,7 +10,7 @@ const nodemailer = require('nodemailer');
 const { OAuth2Client } = require('google-auth-library');
 const cookieParser = require('cookie-parser');
 const authenticateUser = require('../src/Middleware/authenticateUser');
-const { User, Document, GeneralData } = require('../src/Schema/DocumentSchema'); 
+const { User, Document, GeneralData, BlogPost } = require('../src/Schema/DocumentSchema'); 
 
 
 
@@ -404,11 +404,16 @@ app.get('/api/user/:userId/contributions', async (req, res) => {
   try {
     const { userId } = req.params;
 
-    const documents = await Document.find({ authorId: userId });
-
-    // const videos = await Video.find({ authorId: userId });
-    // const blogPosts = await BlogPost.find({ authorId: userId });
-
+    const contributions = await Document.find({
+      authorId: userId,
+      type: { $in: ['book', 'video'] },
+    });
+  
+    // Separate documents and videos
+    const documents = contributions.filter(item => item.type === 'document');
+    const videos = contributions.filter(item => item.type === 'video');
+    const blogPosts = await BlogPost.find({ authorId: userId });
+    
     // Send data back to the frontend
     res.status(200).json({ documents, videos, blogPosts });
   } catch (err) {

@@ -18,7 +18,7 @@ const ProfilePage = () => {
   const [userContent, setUserContent] = useState({
     documents: [],
     videos: [],
-    blogs: [],
+    blogPosts: [],
   });
   const [loading, setLoading] = useState(true); // Add loading state
   const navigate = useNavigate();
@@ -39,8 +39,8 @@ const ProfilePage = () => {
           headers: { Authorization: `Bearer ${token}` },
         });
         setCurrentUser(currentUserResponse.data);
-  
-        
+        fetchUserContent(currentUserResponse.data._id);
+              
         // Fetch the viewed user based on userId param
       if(userId){
         const viewedUserResponse = await axios.get(`http://localhost:5000/api/users/${userId}`, {
@@ -56,15 +56,9 @@ const ProfilePage = () => {
         if (currentUserResponse.data.following.includes(userId)) {
           setIsFollowing(true);
         }
-        //Fetch user content
-        try {
-          const response = await axios.get(`http://localhost:3500/api/users/${userId}/content`);
-          setUserContent(response.data); // Set the received content in state
-        } catch (error) {
-          console.error("Error fetching user content:", error);
-        } finally {
-          setLoading(false);
-        }
+       
+        fetchUserContent(userId);
+
       }
       } catch (error) {
         console.error('Error fetching user data:', error);
@@ -75,14 +69,24 @@ const ProfilePage = () => {
         setLoading(false); // Stop loading when user data is fetched
       }
     };
-    const fetchUserContent = async () => {
-     
+    const fetchUserContent = async (userId) => {
+      //Fetch user content
+      try {
+        const response = await axios.get(`http://localhost:3500/api/user/${userId}/content`);
+        setUserContent(response.data); 
+      } catch (error) {
+        console.error("Error fetching user content:", error);
+      } finally {
+        setLoading(false);
+      }
     };
 
-    fetchUserContent();
+    
 
     fetchUserData();
   }, [userId, navigate]); // Re-run if userId or navigate changes
+
+  
 
   const handleFollow = async () => {
     try {
@@ -116,27 +120,16 @@ const ProfilePage = () => {
   }
 
   if (!currentUser && !viewedUser && !theToken) {
-    return <SignIn/>;
+    return <SignIn closeModal={null}/>;
   }
+  
 
-  // Example data for testing ContributionTracker
-  const exampleDocuments = [
-    { id: 'doc1', title: 'Document 1', image: '/path/to/image1', uploadedAt: '2024-10-01', authorName: 'John Doe' },
-    { id: 'doc2', title: 'Document 2', image: '/path/to/image2', uploadedAt: '2024-10-02', authorName: 'Jane Smith' },
-  ];
-
-  const exampleVideos = [
-    { id: 'vid1', title: 'Video 1', thumbnail: '/path/to/thumbnail1', uploadedAt: '2024-10-01', authorId: 'author1', authorName: 'John Doe' },
-    { id: 'vid2', title: 'Video 2', thumbnail: '/path/to/thumbnail2', uploadedAt: '2024-10-02', authorId: 'author2', authorName: 'Jane Smith' },
-  ];
-
-  const exampleBlogPosts = [
-    { title: 'Blog Post 1', content: 'This is the first blog post content...' },
-    { title: 'Blog Post 2', content: 'This is the second blog post content...' },
-  ];
+ const documents = userContent.documents;
+ const videos = userContent.videos;
+ const blogPosts = userContent.blogPosts;
 
   return (
-    <div style={{display: 'flex'}}>
+    <div style={{display: 'flex', overflowX: 'hidden', backgroundColor: 'black'}}>
       {/* Sidebar with user profile and stats */}
       {
       userId? (
@@ -174,7 +167,7 @@ const ProfilePage = () => {
       {/* Main content area */}
       <div className="main-content">
         {/* Contribution Tracker */}
-        <ContributionTracker documents={exampleDocuments} videos={exampleVideos} blogPosts={exampleBlogPosts} />
+        <ContributionTracker documents={documents} videos={videos} blogPosts={blogPosts} />
 
         {/* Activity Feed */}
         {

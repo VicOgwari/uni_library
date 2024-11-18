@@ -5,8 +5,8 @@ import './BlogCanvas.css';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faImage, faLink, faPalette, faSave, faUpload } from '@fortawesome/free-solid-svg-icons';
 
-
-const BlogCanvas = ({userId, blogID}) => {
+const BlogCanvas = ({ userId, blogID }) => {
+  const [blogId, setBlogId] = useState(blogID || '');
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
   const [images, setImages] = useState([]);
@@ -16,8 +16,11 @@ const BlogCanvas = ({userId, blogID}) => {
   const [isUnsaved, setIsUnsaved] = useState(false);
   const [isFinalized, setIsFinalized] = useState(false);
   const [isPublished, setIsPublished] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+
   const editorRef = useRef(null);
-  let blogId = '';
+  const colorIndexRef = useRef(0); // Persistent color index
+  const fileInputRef = useRef(null); 
 
   const colors = ['#f0f8ff', '#f5f5dc', '#ffe4e1', '#e6e6fa', '#f0fff0'];
   let colorIndex = 0;
@@ -25,15 +28,9 @@ const BlogCanvas = ({userId, blogID}) => {
   useEffect(() => {
     window.scrollTo(0, 0);
     const userName = localStorage.getItem('userName');
-
-    if (userName) {
-      setAuthor(userName);
-    }
-    if(blogID != ''){
-      blogId = blogID;
-    }
-    
-  }, []);
+    if (userName) setAuthor(userName);
+    if (blogID) setBlogId(blogID);
+  }, [blogID]);
 
   useEffect(() => {
     const fetchBlogPost = async () => {
@@ -46,66 +43,59 @@ const BlogCanvas = ({userId, blogID}) => {
           setFontSize(blogData.fontSize || 32);
           setBackgroundColor(blogData.backgroundColor || '#ffffff');
           setImages(blogData.images || []);
-        } else {
-          console.error("Blog not found or error fetching blog.");
         }
       } catch (error) {
         console.error("Error fetching blog post:", error);
       }
     };
 
-    if (blogId) {
-      fetchBlogPost(); // Fetch blog post on component load
-    }
+    if (blogId) fetchBlogPost();
   }, [blogId]);
 
   useEffect(() => {
-    if (editorRef.current) {
-      editorRef.current.innerHTML = content; // Set editor content
-    }
+    if (editorRef.current) editorRef.current.innerHTML = content;
   }, [content]);
 
-  // Handle title change
   const handleTitleChange = (e) => {
     setTitle(e.target.value);
+    setHasUnsavedChanges(true);
     setIsUnsaved(true);
   };
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter') {
-      e.preventDefault(); // Prevent default Enter key behavior
+      e.preventDefault();
       document.execCommand('insertHTML', false, '<p><br/></p>');
-      setIsUnsaved(true); // Mark content as unsaved
+      setHasUnsavedChanges(true);
+      setIsUnsaved(true);
     }
   };
 
   const insertAtCursor = (html) => {
     if (editorRef.current) {
       editorRef.current.focus();
-      document.execCommand('insertHTML', false, html); // Insert HTML at the cursor
-      setIsUnsaved(true); // Mark as unsaved for persistence
+      document.execCommand('insertHTML', false, html);
+      setHasUnsavedChanges(true);
+      setIsUnsaved(true);
     }
   };
-  
-  const handleImageUpload = async (e) => {
+
+   const handleImageUpload = async (e) => {
     const file = e.target.files[0];
     if (file) {
       const placeholderId = `placeholder-${Date.now()}`;
-      // Insert a placeholder image or spinner in the editor
       insertAtCursor(`<img id="${placeholderId}" src="path/to/spinner.gif" class="inserted-image" alt="Uploading image..."/>`);
-  
+
       const storageRef = ref(storage, `blog_images/${file.name}_${Date.now()}`);
       try {
-        // Upload the file
         await uploadBytes(storageRef, file);
-
         const imageUrl = await getDownloadURL(storageRef);
+
         setImages((prevImages) => [
-            ...prevImages,
-            { url: imageUrl, altText: `${file.name}` },
+          ...prevImages,
+          { url: imageUrl, altText: file.name },
         ]);
-  
-        // Replace the placeholder with the uploaded image URL
+
         const placeholderImage = document.getElementById(placeholderId);
         if (placeholderImage) {
           placeholderImage.src = imageUrl;
@@ -114,22 +104,17 @@ const BlogCanvas = ({userId, blogID}) => {
       } catch (error) {
         console.error("Error uploading image:", error);
       }
-      console.log("Images: ", images);
     }
   };
-  
 
-  
-  // Change writing area background color in a loop
   const cycleBackgroundColor = () => {
-    colorIndex = (colorIndex + 1) % colors.length;
-    setBackgroundColor(colors[colorIndex]);
-    setIsUnsaved(true);
+    colorIndexRef.current = (colorIndexRef.current + 1) % colors.length;
+    setBackgroundColor(colors[colorIndexRef.current]);
+    setHasUnsavedChanges(true);
   };
 
   const handleSave = async (isFinalizing = false) => {
     try {
-      // Prepare blog data
       const blogData = {
         author,
         authorId: userId,
@@ -138,44 +123,38 @@ const BlogCanvas = ({userId, blogID}) => {
         fontSize,
         backgroundColor,
         images,
-        ...(isFinalizing && { finalized: true }), // Add 'finalized' property if finalizing
+        finalized: isFinalizing,
       };
-  
+
       const url = blogId
-        ? `http://localhost:3500/api/blogs/${blogId}/finalize`
+        ? `http://localhost:3500/api/blogs/${blogId}`
         : 'http://localhost:3500/api/blogs';
-  
+
+      const finalUrl = isFinalizing ? `${url}/finalize` : url;
       const method = blogId ? 'PATCH' : 'POST';
-  
-      const response = await fetch(url, {
+
+      const response = await fetch(finalUrl, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(blogData),
       });
-  
+
       const data = await response.json();
-  
-      if(!blogId && data.blog._id){
-        blogId = data.blog._id; 
-        console.log("Blog ID:", data.blog._id);
-      }
-      console.log("Blog ID:", blogId);
-  
-      setIsUnsaved(false); // Mark as saved
+      if (!blogId && data.blog._id) setBlogId(data.blog._id);
+
+      setHasUnsavedChanges(false);
+      setIsUnsaved(false);
       if (isFinalizing) {
         setIsFinalized(true);
         alert("Blog has been finalized but not published!");
       } else {
-        console.log("Blog saved!");
         alert("Blog has been saved but not finalized!");
       }
     } catch (error) {
-      console.error("Error saving or finalizing blog post:", error);
+      console.error("Error saving blog post:", error);
     }
   };
-  
 
-  // Publish the blog
   const handlePublish = async () => {
     if (!isFinalized) {
       alert("Please finalize the blog before publishing.");
@@ -185,6 +164,7 @@ const BlogCanvas = ({userId, blogID}) => {
       const response = await fetch(`http://localhost:3500/api/blogs/${blogId}/publish`, {
         method: 'PATCH',
       });
+
       if (response.ok) {
         setIsPublished(true);
         alert("Blog has been published.");
@@ -196,34 +176,36 @@ const BlogCanvas = ({userId, blogID}) => {
     }
   };
 
+  const isSaveDisabled = !hasUnsavedChanges;
+  const isFinalizeDisabled = isSaveDisabled || isFinalized;
+  const isPublishDisabled = !isFinalized || isPublished;
+
   return (
     <div className="blog-canvas" onKeyDown={handleKeyDown}>
-      {/* Toolbar */}
       <div className="toolbar">
-        <label className="tool-button" title="Add Image">
-          <FontAwesomeIcon icon={faImage} />
-          <input type="file" onChange={handleImageUpload} multiple style={{ display: 'none' }} />
-        </label>
-        <button className="tool-button" onClick={cycleBackgroundColor} title="Change Background">
-          <FontAwesomeIcon icon={faPalette} />
+        <button className="action-btn" onClick={() => fileInputRef.current.click()}>
+          <FontAwesomeIcon icon={faImage} /> Add Image
         </button>
-        <button className="tool-button" onClick={() => {handleSave()}} title="Save">
-          <FontAwesomeIcon icon={faSave} />
+        <input
+          type="file"
+          ref={fileInputRef}
+          style={{ display: 'none' }}
+          onChange={handleImageUpload}
+        />
+        <button className="action-btn" onClick={cycleBackgroundColor}>
+          <FontAwesomeIcon icon={faPalette} /> Cycle Background
         </button>
-        <button className="tool-button publish-btn" onClick={handlePublish} title="Publish">
-          <FontAwesomeIcon icon={faUpload} />
+        <button className={isSaveDisabled ? 'disabled-btn' : 'action-btn'} onClick={() => handleSave()} disabled={isSaveDisabled}>
+          <FontAwesomeIcon icon={faSave} /> Save
         </button>
-        <button onClick={() => handleSave(true)} disabled={isFinalized}>
-          {isFinalized ? "Finalized" : "Finalize"}
+        <button className={isFinalizeDisabled ? 'disabled-btn' : 'action-btn'} onClick={() => handleSave(true)} disabled={isFinalizeDisabled}>
+          Finalize
         </button>
-        <button onClick={handlePublish} disabled={isPublished || !isFinalized}>
-          {isPublished ? "Published" : "Publish"}
+        <button className={isPublishDisabled ? 'disabled-btn' : 'action-btn'} onClick={handlePublish} disabled={isPublishDisabled}>
+          Publish
         </button>
       </div>
-
-      {/* Editor Area */}
-      <div className="editor-container" style={{ backgroundColor: backgroundColor }}>
-        {/* Blog Title */}
+      <div className="editor-container" style={{ backgroundColor }}>
         <input
           type="text"
           className="blog-title"
@@ -232,14 +214,13 @@ const BlogCanvas = ({userId, blogID}) => {
           value={title}
           onChange={handleTitleChange}
         />
-
-        {/* Contenteditable Div */}
         <div
           ref={editorRef}
           className="blog-content"
-          contentEditable={true}
+          contentEditable
           placeholder="Start writing your blog..."
-          suppressContentEditableWarning={true}
+          onInput={() => setHasUnsavedChanges(true)}
+          suppressContentEditableWarning
         ></div>
       </div>
     </div>

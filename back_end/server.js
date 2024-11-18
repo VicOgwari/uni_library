@@ -5,9 +5,10 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer')
 const cors = require('cors')
+const { Readable } = require('stream');
 const authenticateUser = require('../src/Middleware/authenticateUser')
 const { initializeApp, applicationDefault } = require('firebase-admin/app');
-const { User, Document, Blog, GeneralData } = require('../src/Schema/DocumentSchema'); 
+const { User, Document, BlogPost, GeneralData } = require('../src/Schema/DocumentSchema'); 
 
 initializeApp({
   credential: applicationDefault(), // Or use service account key
@@ -128,13 +129,32 @@ app.get('/api/documents/:id', async (req, res) => {
       return res.status(404).json({ message: 'Document not found.' });
     }
 
-    res.json(document); // Send back the document data
+    res.json(document); // Send back the document dataz
   } catch (error) {
     console.error("Error fetching document:", error);
     res.status(500).json({ message: 'Server error' });
   }
 });
 
+app.get('/proxy', async (req, res) => {
+  try {
+    const url = req.query.url;
+
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`Failed to fetch: ${response.statusText}`);
+    }
+
+    res.set('Content-Type', response.headers.get('content-type'));
+
+    // Convert Web Stream to Node.js Readable Stream
+    const readable = Readable.fromWeb(response.body);
+    readable.pipe(res);
+  } catch (error) {
+    console.error('Error fetching file:', error.message);
+    res.status(500).send('Error fetching file');
+  }
+});
 
 
   const upload1 = multer({dest: "uploads/"})
@@ -205,13 +225,13 @@ app.post('/api/convert-to-pdf', upload1.single('file'), async (req, res) => {
      // Check if it's an update or a new post
      let blog;
      if (id) {
-       blog = await Blog.findByIdAndUpdate(
+       blog = await BlogPost.findByIdAndUpdate(
          id,
          { author, authorId, title, content, fontSize, backgroundColor, images },
          { new: true }
        );
      } else {
-       blog = new Blog({ author, authorId, title, content, fontSize, backgroundColor, images });
+       blog = new BlogPost({ author, authorId, title, content, fontSize, backgroundColor, images });
        await blog.save();
      }
  
@@ -225,7 +245,7 @@ app.post('/api/convert-to-pdf', upload1.single('file'), async (req, res) => {
  app.get('/api/blogs', async (req, res) => {
   try {
     // Fetch all blogs from the database
-    const blogs = await Blog.find();
+    const blogs = await BlogPost.find();
    // const publishedBlogs = await Blog.find({ isPublished: true }).exec();
 
     // Send the list of blogs back as a JSON response
@@ -241,7 +261,7 @@ app.post('/api/convert-to-pdf', upload1.single('file'), async (req, res) => {
     const userId = req.params.userId;
 
     // Find all blog posts by the user
-    const blogs = await Blog.find({ userId });
+    const blogs = await BlogPost.find({ userId });
     
     // Extract all unique image URLs from the user's blogs
     const imageUrls = new Set();
@@ -256,9 +276,24 @@ app.post('/api/convert-to-pdf', upload1.single('file'), async (req, res) => {
   }
 });
 
+app.patch('/api/blogs/:id', async (req, res) => {
+  try {
+    const updates = req.body;
+    const blog = await BlogPost.findByIdAndUpdate(req.params.id, updates, { new: true });
+    if (!blog) {
+      return res.status(404).json({ error: 'Blog not found' });
+    }
+    res.json(blog);
+  } catch (error) {
+    console.error('Error updating blog:', error);
+    res.status(500).json({ error: 'Failed to update blog' });
+  }
+});
+
+
 app.patch('/api/blogs/:id/finalize', async (req, res) => {
   try {
-    const blog = await Blog.findById(req.params.id);
+    const blog = await BlogPost.findById(req.params.id);
     if (!blog) return res.status(404).json({ message: "Blog not found" });
     
     blog.finalized = true;
@@ -271,7 +306,7 @@ app.patch('/api/blogs/:id/finalize', async (req, res) => {
 
 app.patch('/api/blogs/:id/publish', async (req, res) => {
   try {
-    const blog = await Blog.findById(req.params.id);
+    const blog = await BlogPost.findById(req.params.id);
     if (!blog) return res.status(404).json({ message: "Blog not found" });
     if (!blog.finalized) return res.status(400).json({ message: "Blog must be finalized before publishing." });
 
@@ -287,7 +322,7 @@ app.patch('/api/blogs/:id/publish', async (req, res) => {
 
 app.get('/api/blogs/:id', async (req, res) => {
   try {
-    const blog = await Blog.findById(req.params.id);
+    const blog = await BlogPost.findById(req.params.id);
 
     if (!blog) {
       return res.status(404).json({ message: 'Blog not found' });
@@ -306,7 +341,7 @@ app.get('/api/blogs/:id', async (req, res) => {
 app.patch('/api/blogs/:blogId/like', async (req, res) => {
   const { userId } = req.body;
   try {
-    const blog = await Blog.findById(req.params.blogId);
+    const blog = await BlogPost.findById(req.params.blogId);
     if (!blog) return res.status(404).json({ message: 'Blog not found' });
 
     // Check if the user already liked the blog
@@ -340,7 +375,7 @@ app.patch('/api/blogs/:blogId/like', async (req, res) => {
 app.patch('/api/blogs/:blogId/dislike', async (req, res) => {
   const { userId } = req.body;
   try {
-    const blog = await Blog.findById(req.params.blogId);
+    const blog = await BlogPost.findById(req.params.blogId);
     if (!blog) return res.status(404).json({ message: 'Blog not found' });
 
     const hasDisliked = blog.dislikedBy.includes(userId);
@@ -374,7 +409,7 @@ app.patch('/api/blogs/:blogId/dislike', async (req, res) => {
 app.post('/api/blogs/:blogId/comment', async (req, res) => {
   try {
     const { text, author } = req.body;
-    const blog = await Blog.findById(req.params.blogId);
+    const blog = await BlogPost.findById(req.params.blogId);
     const newComment = { text, author };
     blog.comments.push(newComment);
     blog.commentCount += 1;
@@ -389,7 +424,7 @@ app.patch('/api/blogs/:blogId/view', async (req, res) => {
   const { blogId } = req.params;
 
   try {
-    const blog = await Blog.findById(blogId);
+    const blog = await BlogPost.findById(blogId);
     if (!blog) {
       return res.status(404).json({ message: 'Blog not found' });
     }
@@ -405,19 +440,19 @@ app.patch('/api/blogs/:blogId/view', async (req, res) => {
 });
 
 
-app.get('/user/:userId/content', async (req, res) => {
+app.get('/api/user/:userId/content', async (req, res) => {
   const { userId } = req.params;
 
   try {
     // Fetch documents, videos, and blogs based on userId
-    const documents = await Document.find({ userId, type: { $ne: 'video' } });
+    const documents = await Document.find({ publisherId: userId, type: 'book'});
     const videos = await Document.find({ publisherId: userId, type: 'video' });
-    const blogs = await Blog.find({ authorId: userId });
+    const blogPosts = await BlogPost.find({ authorId: userId });
     // Combine all content into a single response object
     const userContent = {
       documents,
       videos,
-      blogs,
+      blogPosts,
     };
 
     res.status(200).json(userContent);

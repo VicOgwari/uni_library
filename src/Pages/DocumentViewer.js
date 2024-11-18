@@ -1,21 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { Document, Page } from 'react-pdf'; // react-pdf for rendering PDF documents
-import { Tabs, Tab, Box } from '@mui/material'; // Material-UI for the tab navigation
-import { pdfjs } from 'react-pdf';
+import "react-pdf/dist/Page/AnnotationLayer.css";import { Tabs, Tab, Box } from '@mui/material'; // Material-UI for the tab navigation
 import axios from 'axios';
 import CommentsSection from './CommentsSection';
 import ContributorsSection from './ContributorsSection';
 
 
-// Set up worker src globally
-pdfjs.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.js`;
 
 const DocumentViewer = () => {
   const { id } = useParams(); // Get document ID from the URL
   const [numPages, setNumPages] = useState(null);
+  const [fileUrl, setFileUrl] = useState(null);
   const [pageNumber, setPageNumber] = useState(1); // Track current page number
   const [activeTab, setActiveTab] = useState(0); // 0 for Comments, 1 for Contributors
+  const [isSidePanelVisible, setIsSidePanelVisible] = useState(true);
+
   let docResponse = null;
   let publisherResponse = null;
 
@@ -51,19 +50,40 @@ const DocumentViewer = () => {
     const fetchDocument = async () => {
       try {
         const response = await axios.get(`http://localhost:3500/api/documents/${id}`);
-        docResponse = response.data;
-        fetchUserData(docResponse.publisherId);
+        const docResponse = response.data; // Store the response data
+        
+        if (docResponse && docResponse.fileUrl) {
+          // Fetch the file as a blob from the fileUrl
+          const fileResponse = await fetch(`http://localhost:3500/proxy?url=${encodeURIComponent(docResponse.fileUrl)}`);
+          const blob = await fileResponse.blob();
+    
+          // Create an object URL for the blob
+          const objectUrl = URL.createObjectURL(blob);
+          
+          setFileUrl(objectUrl ? objectUrl : `http://www.placeholderdocument.com/fix-this-later`);
+          
+          // Optional: Fetch user data based on publisherId
+          fetchUserData(docResponse.publisherId);
+        } else {
+          console.error("Invalid document response or fileUrl not found.");
+        }
       } catch (error) {
         console.error('Error fetching document:', error);
       }
-
     };
+    
 
     fetchDocument();
   }, [id]);
 
+  console.log(fileUrl);
+
   const onDocumentLoadSuccess = ({ numPages }) => {
     setNumPages(numPages);
+  };
+
+const toggleSidePanel = () => {
+    setIsSidePanelVisible(!isSidePanelVisible);
   };
 
   // Switch tab between Comments and Contributors
@@ -78,31 +98,84 @@ const DocumentViewer = () => {
     }
   };
 
+  const containerStyle = {
+    display: 'flex',
+    height: '100vh',
+  
+  };
+
+  const viewerStyle = {
+    flex: isSidePanelVisible ? '4' : '1', // Adjust width when the panel is hidden
+    transition: 'flex 0.3s ease',
+    padding: '0px',
+  };
+
+  const sidePanelStyle = {
+    flex: '1',
+    backgroundColor: '#f5f5f5',
+    padding: '20px',
+    borderLeft: '1px solid #ddd',
+    display: isSidePanelVisible ? 'block' : 'none',
+    transition: 'display 0.3s ease',
+  };
+
+  const divStyle = {
+    display: 'flex',
+    flexDirection: 'column',
+    position: 'absolute',
+    bottom: '10px',
+    left: '1px',
+    padding: '5px 10px',
+    alignItems: 'center',
+    backgroundColor: '#f5f5f5'
+  }
+  const toggleButtonStyle = {
+    backgroundColor: '#007BFF',
+    color: '#fff',
+    marginBottom: '15px',
+    border: 'none',
+    borderRadius: '4px',
+    cursor: 'pointer',
+    zIndex: 1000, // Ensure button appears above other elements
+  };
+
+
   return (
-    <div style={{ display: 'flex', height: '100vh' }}>
-      {/* Document viewer on the left */}
-      <div style={{ flex: '3', padding: '20px', overflowY: 'scroll' }}>
-        <Document
-          file={document ? document.fileUrl : `http://www.placeholderdocument.com/fix-this-later`} // API call to fetch the document
-          onLoadSuccess={onDocumentLoadSuccess}
-        >
-          <Page pageNumber={pageNumber} />
-        </Document>
-        <p>Page {pageNumber} of {numPages}</p>
-      </div>
-
-      {/* Side panel on the right */}
-      <div style={{ flex: '1', backgroundColor: '#f5f5f5', padding: '20px', borderLeft: '1px solid #ddd' }}>
-        <Tabs value={activeTab} onChange={handleTabChange} indicatorColor="primary" textColor="primary">
-          <Tab label="Comments" />
-          <Tab label="Contributors" />
-        </Tabs>
-
-        {/* Conditional rendering based on active tab */}
-        {activeTab === 0 && <CommentsSection scrollToPage={scrollToPage} />}
-        {activeTab === 1 && <ContributorsSection docId={id} document={docResponse} user={publisherResponse}/>}
-      </div>
+    <div style={containerStyle}>
+    {/* Toggle Button */}
+    <div style={divStyle}>
+      <button style={toggleButtonStyle} onClick={toggleSidePanel}>
+        {isSidePanelVisible ? 'Full view' : 'Contributions'}
+      </button>
+      <button style={toggleButtonStyle}>
+        Download
+      </button>
     </div>
+
+    {/* Document Viewer */}
+    <div style={viewerStyle}>
+      <iframe
+        src={`${fileUrl}#toolbar=0`}
+        width="100%"
+        height="100%"
+        style={{ width: '100%', height: '100%' }}
+        title="Embedded PDF Viewer, non-downloadable PDF"
+      ></iframe>
+      <p>Page {pageNumber} of {numPages}</p>
+    </div>
+
+    {/* Side Panel */}
+    <div style={sidePanelStyle}>
+      <Tabs value={activeTab} onChange={handleTabChange} indicatorColor="primary" textColor="primary">
+        <Tab label="Comments" />
+        <Tab label="Contributors" />
+      </Tabs>
+
+      {/* Conditional rendering based on active tab */}
+      {activeTab === 0 && <CommentsSection scrollToPage={scrollToPage} />}
+      {activeTab === 1 && <ContributorsSection docId={id} document={docResponse} user={publisherResponse} />}
+    </div>
+  </div>
   );
 };
 

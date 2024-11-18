@@ -48,17 +48,7 @@ const Library = ({schools}) => {
         setSelected(!isSelected)
     }
 
-    const scrollLeft = () => {
-      if (schoolContainerRef.current) {
-        schoolContainerRef.current.scrollBy({ left: -300, behavior: 'smooth' });
-      }
-    };
-  
-    const scrollRight = () => {
-      if (schoolContainerRef.current) {
-        schoolContainerRef.current.scrollBy({ left: 300, behavior: 'smooth' });
-      }
-    };
+   
     
   
       
@@ -170,10 +160,6 @@ const Library = ({schools}) => {
         
       </div>
 
-      <div style={buttonContainerStyle}>
-        <button onClick={scrollLeft} style={buttonStyle}>Scroll Left</button>
-        <button onClick={scrollRight} style={buttonStyle}>Scroll Right</button>
-      </div>
     </div>
   )
 }

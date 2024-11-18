@@ -7,7 +7,7 @@ const UserImagesPanel = ({ userId, onImageSelect }) => {
     useEffect(() => {
       const fetchUserImages = async () => {
         try {
-          const response = await fetch(`/api/users/${userId}/images`);
+          const response = await fetch(`http://localhost:3500/api/users/${userId}/images`);
           const data = await response.json();
           setImages(data.images);
         } catch (error) {

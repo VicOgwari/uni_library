@@ -8,19 +8,16 @@ import 'react-toastify/dist/ReactToastify.css';
 import axios from 'axios';
 
 
-const SignIn = () => {
+const SignIn = ({closeModal}) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [checkToken, setCheckToken] = useState(false);
   const [isSignUp, setIsSignUp] = useState(true); // Toggle between Sign Up and Login
-  const [isModalOpen, setIsModalOpen] = useState(false);
   const navigate = useNavigate();
 
 
-  const closeModal = () => {
-    setIsModalOpen(false);
-  };
+ 
 
   const handleTwitter = () => {
     window.location.href = '/twitter/oauth2';

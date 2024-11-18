@@ -4,16 +4,39 @@ import './Home.css';
 import axios from 'axios';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faEye, faThumbsDown, faThumbsUp } from '@fortawesome/free-solid-svg-icons';
+import { jwtDecode } from "jwt-decode";
+import SignIn from './Auth/SignIn';
 
 const Home = ({schools}) => {
-  const navigate = useNavigate();
   const [blogPosts, setBlogPosts] = useState([]);
+  const [isSignedIn, setSignedIn] = useState(false)
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [userId, setUserId] = useState('');
+
 
   useEffect(() => {
     // Fetch blog posts from your backend
     const fetchBlogPosts = async () => {
+      const token = localStorage.getItem('token');
+      
+      if (token) {
+        setSignedIn(true)
+        const decoded = jwtDecode(token);
+        setUserId(decoded.userId);
+      }
+
       try {
         const response = await axios.get('http://localhost:3500/api/blogs');
+        // const { data } = await axios.get('/path-to-fetch-generalData'); // Update this URL to match your API route
+        // const updatedSchools = { ...schools };
+
+        // // Update each school's user and document count based on MongoDB data
+        // Object.keys(updatedSchools).forEach((schoolName) => {
+        //   updatedSchools[schoolName].userCount = data.usersBySchool[schoolName] || 0;
+        //   updatedSchools[schoolName].documentCount = data.booksBySchool[schoolName] || 0;
+        // });
+
+        // setSchoolData(updatedSchools);
         setBlogPosts(response.data);
       } catch (error) {
         console.error('Error fetching blog posts:', error);
@@ -28,12 +51,29 @@ const Home = ({schools}) => {
     return tempDiv.textContent || tempDiv.innerText || '';
 }
 
+const createPost = () => {
+  window.open(`/blogEditor`, '_blank');
+};
+
 const openPost = (blogId) => {
   window.open(`/blogPost/${blogId}`, '_blank');
 };
 
+const openModal = () => {
+  setIsModalOpen(true);
+};
+
+const closeModal = () => {
+  setIsModalOpen(false);
+};
+
   return (
     <div>
+
+       {isModalOpen && (
+        <SignIn closeModal={closeModal}/>
+      )}
+
       {/* Hero section */}
       <section className="hero">
         <div className="container">
@@ -50,15 +90,19 @@ const openPost = (blogId) => {
         {
         Object.keys(schools).map((school, index) => (
           <div className="category-card" key={index}>
-            <img src={schools[school].imageSrc} alt="Engineering" />
             <h3>{school}</h3>
+            <div style={{display: 'flex', justifyContent: 'space-around', marginTop: 'auto'}}>
+      
+            </div>
           </div>
           ))
       }
+
+    
+
         </div>
       </section>
 
-  
 
       <div className='categories'>
 
@@ -67,15 +111,20 @@ const openPost = (blogId) => {
         <h2>Partners</h2>
         <div className="testimonials-container">
           <div className="testimonial-card">
-            <img src="https://via.placeholder.com/80" alt="User 1" />
-            <p>"It's quite simple. Let's make university curriculum education freely accessible. We might unlock unexpected treasures inside the ranks of the people."</p>
+            <img src="https://via.placeholder.com/80" alt="yns" />
+            <p>"It's quite simple. Let's make university curriculum education open source. We might unlock unexpected treasures inside the ranks of the people."</p>
             <h4>- yNote Studios. </h4>
           </div>
           <div className="testimonial-card">
-            <img src="https://via.placeholder.com/80" alt="User 2" />
+            <img src="https://via.placeholder.com/80" alt="gb" />
             <p>"Books are made of pages. Pages are made of trees. It's a long shot but to spare the trees we might have to digitize the books."</p>
             <h4>- Green Books </h4>
           </div>
+          {/* <div className="testimonial-card">
+            <img src="https://via.placeholder.com/80" alt="gpt" />
+            <p>"Your sentiments go here...."</p>
+            <h4>- Open A.I. </h4>
+          </div> */}
         </div>
       </section>
 
@@ -95,10 +144,7 @@ const openPost = (blogId) => {
             <h4 style={{color: 'white'}}>Publisher</h4>
             <p>The objective here is to de-centralize the classroom and digitize the university curriculum. You can publish university material (documents & lectures) for other researchers to find them. </p>
           </div>
-          {/* <div className="step">
-            <h4 style={{color: 'white'}}>Blog posts</h4>
-            <p>For literature lovers and news writers, we have provided a writing canvas where ideas can flow freely. Begin your blogging journey with us.</p>
-          </div> */}
+         
         </div>
       </section>
 
@@ -123,7 +169,18 @@ const openPost = (blogId) => {
 
       </div>
       
-      
+      <section style={{textAlign: 'center', justifyContent: 'center', padding: '20px', backgroundColor: '#b5b4b4'}}>
+
+      <p>There are less than 1000 short stories on this site. Be amongst the first to create one!</p>
+
+
+      <button
+          className="create-post-button"
+          onClick={isSignedIn ? createPost : openModal}
+        >
+          Create a Post
+        </button>
+      </section>
 
        {/* Blog section */}
        <section className="blog-section">
@@ -163,12 +220,7 @@ const openPost = (blogId) => {
                     <p>No blog posts available yet. Be the first to create one!</p>
                 )}
         </div>
-        <button
-          className="create-post-button"
-          onClick={() => navigate('/blogEditor')}
-        >
-          Create a Post
-        </button>
+        
       </section>
     </div>
   );

@@ -82,11 +82,10 @@ const DocumentSchema = new mongoose.Schema({
       required: true
     },
     coverArt: {
-
+      type: String, 
     },
     backgroundColor: {
       type: String, 
-      required: true
     },
     school: {
       type: String, 
@@ -107,7 +106,6 @@ const DocumentSchema = new mongoose.Schema({
     },
     fileHash: { 
       type: String, 
-      required: true, 
       unique: true },
     contributors: [
       {
@@ -128,6 +126,14 @@ const DocumentSchema = new mongoose.Schema({
       default: Date.now
     },
     commentsCount: { // New field to track the number of comments
+      type: Number,
+      default: 0
+    },
+    viewsCount: { // New field to track the number of comments
+      type: Number,
+      default: 0
+    },
+    downloadsCount: { // New field to track the number of comments
       type: Number,
       default: 0
     },
@@ -330,7 +336,7 @@ const Reply = mongoose.model('Reply', replySchema);
 // User Model
 const User = mongoose.model('User', userSchema);
 
-const Blog = mongoose.model('Blog', blogSchema);
+const BlogPost = mongoose.model('Blog', blogSchema);
 
 // Exporting the models
 module.exports = {
@@ -339,5 +345,5 @@ module.exports = {
   Comment,
   Reply,
   GeneralData,
-  Blog
+  BlogPost
 };

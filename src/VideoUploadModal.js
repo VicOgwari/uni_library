@@ -81,8 +81,24 @@ const VideoUploadModal = ({ showModal, handleCloseModal, videoFile, setUploadPro
       (snapshot) => {
         setUploading(true);
         const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-        setUploadProgress({ fileName: videoData.title, progress: Math.round(progress) });
-      },
+         // Update or Add the progress for the current file
+        setUploadProgress((prevProgress) => {
+        // Check if the file already exists
+        const existingFile = prevProgress.find(({ fileName }) => fileName === videoData.title);
+
+        if (existingFile) {
+          // Update progress for the existing file
+          return prevProgress.map((item) =>
+            item.fileName === videoData.title
+              ? { ...item, progress: Math.round(progress) }
+              : item
+          );
+        } else {
+          // Add new file progress
+          return [...prevProgress, { fileName: videoData.title, progress: Math.round(progress) }];
+        }
+      });
+    },
       (error) => {
         setUploading(false);
         console.error("Upload error:", error);
@@ -236,7 +252,6 @@ const VideoUploadModal = ({ showModal, handleCloseModal, videoFile, setUploadPro
                           value={y}
                           checked={year.includes(y)}
                           onChange={() => handleYearChange(y)}
-                          required
                         />
                         <label htmlFor={`year${y}`}>Year {y}</label>
                       </div>

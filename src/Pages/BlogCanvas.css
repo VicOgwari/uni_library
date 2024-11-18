@@ -32,8 +32,11 @@
 }
 
 /* Highlight publish button */
-.publish-btn {
-  color: #4caf50;
+.active-btn {
+  background-color: #4caf50;
+}
+.disabled-btn {
+  background-color: #424342;
 }
 
 .editor-container {
