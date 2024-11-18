@@ -30,19 +30,50 @@ import { jwtDecode } from "jwt-decode"
 import VideoUploadModal from "./VideoUploadModal"
 import EditProfilePage from "./Pages/EditProfilePage"
 import BlogPostView from "./Pages/BlogPostView"
+import useDynamicTitle from "./useDynamicTab";
+
 // const jwt = require('jsonwebtoken');
 // require('dotenv').config()
 
 
 function App() {
+  
+  
 
   let userId;
+  const [currentUser, setCurrentUser] = useState();
   const token = localStorage.getItem('token');
    
+  const fetchUserData = async (userId) => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('No token found');
+      }
+
+      const currentUserResponse = await axios.get(`http://localhost:5000/api/users/${userId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setCurrentUser(currentUserResponse.data);
+            
+   
+    } catch (error) {
+      console.error('Error fetching user data:', error);
+      if (error.message === 'No token found') {
+      }
+    } 
+  };
   if (token) {
     const decoded = jwtDecode(token);
     userId = decoded.userId;
+    fetchUserData(userId);
   }
+  if (!token) {
+    throw new Error('No token found');
+  }
+
+  
+ 
 
   const schools = {
     "Agriculture & Enterprise Development": {
@@ -116,7 +147,7 @@ function App() {
           <Route path="/editProfile" element={<EditProfilePage/>} />
           <Route path="/departmentShelf/:school" element={<DepartmentShelf />} />
           <Route path="/lecture/:title" element = {<LectureRecording/>} />
-          <Route path="/document/:id" element = {<DocumentViewer/>} />
+          <Route path="/document/:id" element = {<DocumentViewer currentUser={currentUser}/>} />
           <Route path="/profile/:userId" element={<ProfilePage/>} />
       </Routes>     
 

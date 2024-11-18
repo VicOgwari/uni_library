@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 
-const ContributorsSection = ({ docId, document, user }) => {
+const ContributorsSection = ({ docId, document, user, publisher }) => {
   const [contributions, setContributions] = useState([
     { title: 'Supporting Document 1', link: '/some/link1' },
     { title: 'Research Paper on Topic X', link: '/some/link2' }
@@ -12,8 +12,8 @@ const ContributorsSection = ({ docId, document, user }) => {
   // Check mutual follow status (publisher and current user)
   useEffect(() => {
     const isFollowing =
-      document.publisher.followers.includes(user._id) &&
-      user.followers.includes(document.publisherId);
+      publisher.followers.includes(user._id) &&
+      user.followers.includes(publisher._id);
     setIsMutualFollow(isFollowing);
   }, [document, user]);
 

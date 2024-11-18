@@ -7,16 +7,15 @@ import ContributorsSection from './ContributorsSection';
 
 
 
-const DocumentViewer = () => {
+const DocumentViewer = ({currentUser}) => {
   const { id } = useParams(); // Get document ID from the URL
   const [numPages, setNumPages] = useState(null);
   const [fileUrl, setFileUrl] = useState(null);
   const [pageNumber, setPageNumber] = useState(1); // Track current page number
   const [activeTab, setActiveTab] = useState(0); // 0 for Comments, 1 for Contributors
   const [isSidePanelVisible, setIsSidePanelVisible] = useState(true);
-
-  let docResponse = null;
-  let publisherResponse = null;
+  const [docResponse, setDocResponse] = useState();
+  const [publisherResponse, setPublisherResponse] = useState();
 
   // useEffect(() => {
   //   // Fetch document data based on the documentId
@@ -38,13 +37,18 @@ const DocumentViewer = () => {
     const fetchUserData = async (userId) => {
       try {
         const publisher = await axios.get(`http://localhost:5000/api/users/${userId}`);
-        publisherResponse = publisher.data;  
+        setPublisherResponse(publisher.data);  
+        console.log(publisher);
+
+
       } catch (error) {
         console.error('Error fetching user data:', error);
         if (error.message === 'No token found') {
           // navigate('/signin'); // If there's no token, redirect to sign in
         }
       } 
+      console.log(publisherResponse);
+
     };
 
     const fetchDocument = async () => {
@@ -54,6 +58,9 @@ const DocumentViewer = () => {
         
         if (docResponse && docResponse.fileUrl) {
           // Fetch the file as a blob from the fileUrl
+          setDocResponse(docResponse);
+          fetchUserData(docResponse.publisherId);
+
           const fileResponse = await fetch(`http://localhost:3500/proxy?url=${encodeURIComponent(docResponse.fileUrl)}`);
           const blob = await fileResponse.blob();
     
@@ -61,9 +68,7 @@ const DocumentViewer = () => {
           const objectUrl = URL.createObjectURL(blob);
           
           setFileUrl(objectUrl ? objectUrl : `http://www.placeholderdocument.com/fix-this-later`);
-          
-          // Optional: Fetch user data based on publisherId
-          fetchUserData(docResponse.publisherId);
+
         } else {
           console.error("Invalid document response or fileUrl not found.");
         }
@@ -71,12 +76,13 @@ const DocumentViewer = () => {
         console.error('Error fetching document:', error);
       }
     };
+
     
 
     fetchDocument();
+
   }, [id]);
 
-  console.log(fileUrl);
 
   const onDocumentLoadSuccess = ({ numPages }) => {
     setNumPages(numPages);
@@ -173,7 +179,7 @@ const toggleSidePanel = () => {
 
       {/* Conditional rendering based on active tab */}
       {activeTab === 0 && <CommentsSection scrollToPage={scrollToPage} />}
-      {activeTab === 1 && <ContributorsSection docId={id} document={docResponse} user={publisherResponse} />}
+      {activeTab === 1 && <ContributorsSection docId={id} document={docResponse} user={currentUser} publisher={publisherResponse} />}
     </div>
   </div>
   );
