@@ -3,7 +3,7 @@ import Footer from "./Footer"
 import Content from "./Content"
 import { useState, useEffect } from 'react'
 import DocumentItem from "./DocumentItem"
-import SelectableBox from "./SelectableBox"
+import SelectableBox from "./SchoolItem"
 import NavBar from "./NavBar"
 import DepartmentShelf from "./DepartmentShelf"
 import DocumentUpload from "./DocumentUpload"

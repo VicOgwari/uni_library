@@ -126,6 +126,10 @@ const BlogCanvas = ({ userId, blogID }) => {
         finalized: isFinalizing,
       };
 
+      const payloadSize = new Blob([JSON.stringify(blogData)]).size; // Size in bytes
+
+console.log(`Payload size: ${payloadSize} bytes`);
+
       const url = blogId
         ? `http://localhost:3500/api/blogs/${blogId}`
         : 'http://localhost:3500/api/blogs';

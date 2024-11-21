@@ -9,6 +9,7 @@ import SignIn from './Auth/SignIn';
 
 const Home = ({schools}) => {
   const [blogPosts, setBlogPosts] = useState([]);
+  const [institutions, setInstitutions] = useState([]);
   const [isSignedIn, setSignedIn] = useState(false)
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [userId, setUserId] = useState('');
@@ -27,10 +28,11 @@ const Home = ({schools}) => {
 
       try {
         const response = await axios.get('http://localhost:3500/api/blogs');
-        // const { data } = await axios.get('/path-to-fetch-generalData'); // Update this URL to match your API route
-        // const updatedSchools = { ...schools };
-
-        // // Update each school's user and document count based on MongoDB data
+        // const { data } = await axios.get('http://localhost:3500/api/fetch-general'); // Update this URL to match your API route
+        // setInstitutions(data.institutions)
+        
+        //const updatedSchools = { ...schools };
+        // Update each school's user and document count based on MongoDB data
         // Object.keys(updatedSchools).forEach((schoolName) => {
         //   updatedSchools[schoolName].userCount = data.usersBySchool[schoolName] || 0;
         //   updatedSchools[schoolName].documentCount = data.booksBySchool[schoolName] || 0;
@@ -162,8 +164,23 @@ const closeModal = () => {
           </div>
           <div className="stat">
             <h3>100+</h3>
-            <p>Countries Reached</p>
+            <p>Institutions Reached</p>
           </div>
+        </div>
+        <div className="institutions-box">
+          <h3>Institutions List</h3>
+          <ul>
+            <li>Harvard University</li>
+            <li>Stanford University</li>
+            <li>Massachusetts Institute of Technology</li>
+            <li>University of Oxford</li>
+            <li>California Institute of Technology</li>
+            <li>University of Cambridge</li>
+            <li>Princeton University</li>
+            <li>Yale University</li>
+            <li>University of Chicago</li>
+            <li>Imperial College London</li>
+          </ul>
         </div>
       </section>
 

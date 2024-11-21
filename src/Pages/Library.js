@@ -1,5 +1,5 @@
 import React, { useRef } from 'react'
-import SelectableBox from '../SelectableBox';
+import SelectableBox from '../SchoolItem';
 import { useState } from 'react';
 
 const Library = ({schools}) => {

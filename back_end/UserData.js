@@ -151,50 +151,54 @@ app.post('/auth/google', async (req, res) => {
     }
   });
 
-app.post('/api/edit-profile', upload.single('picture'), async (req, res) => {
-  const { name, email, phone, bio, location, school, department } = req.body;
-
-  try {
-    let pictureUrl = null;
-
-    // If picture exists, upload to Firebase Storage
-    if (req.file) {
-      const pictureFile = bucket.file(`profile-images/${req.file.originalname}_${Date.now()}`);
-      await pictureFile.save(req.file.buffer, {
-        metadata: {
-          contentType: req.file.mimetype,
-        },
-      });
-      pictureUrl = await pictureFile.getSignedUrl({
-        action: 'read',
-        expires: '03-09-2030'
-      });
-      pictureUrl = pictureUrl[0]; // Get the public URL
+  app.post('/api/edit-profile', async (req, res) => {
+    const { name, phone, bio, location, school, department, university, pictureUrl } = req.body;
+  
+    // Validate input
+    if (!name || !phone || !bio || !location || !school || !department || !university) {
+      return res.status(400).json({ message: "All fields are required." });
     }
-
-    // Update user data in MongoDB
-    const updatedUser = await User.findOneAndUpdate(
-      { email },
-      {
-        name,
-        phone,
-        bio,
-        location,
-        school,
-        department,
-        ...(pictureUrl && { picture: pictureUrl }), // Update picture only if uploaded
-      },
-      { new: true }
-    );
-    await GeneralData.updateSchoolAndDepartment(school, department);
-    const generalData = await GeneralData.findOne({}) || new GeneralData();
-    await generalData.incrementUsersBySchool(school);
-    res.status(200).json({ message: 'Profile updated successfully', user: updatedUser });
-  } catch (error) {
-    console.error('Error updating profile:', error);
-    res.status(500).json({ error: 'An error occurred while updating the profile.' });
-  }
-});
+  
+    try {
+      const user = await User.findById(req.user.id); // Assuming authentication middleware provides req.user
+  
+      if (!user) {
+        return res.status(404).json({ message: "User not found." });
+      }
+  
+      // Update user fields
+      user.name = name;
+      user.phone = phone;
+      user.bio = bio;
+      user.location = location;
+      user.school = school;
+      user.department = department;
+      user.university = university;
+      user.profile = pictureUrl;
+  
+      await user.save();
+  
+      // Update general data
+      const generalData = await GeneralData.findOne();
+      if (generalData) {
+        if (!generalData.institutions.includes(university)) {
+          generalData.institutions.push(university);
+        }
+        if (!generalData.schools.includes(school)) {
+          generalData.schools.push(school);
+        }
+        if (!generalData.departments.includes(department)) {
+          generalData.departments.push(department);
+        }
+        await generalData.save();
+      }
+  
+      res.json({ message: "Profile updated successfully." });
+    } catch (error) {
+      console.error("Error updating profile:", error);
+      res.status(500).json({ message: "Internal server error." });
+    }
+  });
   
 
 app.get('/verify-email/:token', async (req, res) => {
@@ -325,6 +329,8 @@ app.get('/api/users/:id', async (req, res) => {
     res.status(500).json({ message: 'Server error' });
   }
 });
+
+
 
 
 app.post('/api/users/:id/follow', authenticateUser, async (req, res) => {

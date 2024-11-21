@@ -14,7 +14,7 @@ const ProgressBar = ({ fileName, progress, onDismiss }) => {
         ></div>
       </div>
       <span>{progress}%</span>
-      {progress === 100 && <button onClick={onDismiss}>OK</button>}
+      {progress === 100 && onDismiss !== undefined && <button onClick={onDismiss}>OK</button>}
     </div>
   )
 }

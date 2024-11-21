@@ -547,14 +547,7 @@ const Publisher = () => {
       <video className="publisher-background-video" autoPlay loop muted>
           <source src="your-background-video.mp4" type="video/mp4" />
       </video>
-      <input 
-      id="file-input" 
-      type="file" 
-      style={{ display: 'none' }} 
-      accept=".pdf, .docx, .xlsx, .pptx"
-      multiple
-      onChange={handleFileChange} 
-      />
+    
 
       {isModalOpen && (
         <SignIn closeModal={closeModal}/>

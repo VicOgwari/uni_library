@@ -217,6 +217,36 @@ body {
     font-size: 1rem;
   }
   
+  .institutions-box {
+    margin-top: 20px;
+    padding: 20px;
+    background-color: #f6f6f6;
+    border-radius: 10px;
+    max-height: 210px; /* Limit height for scrollable effect */
+    overflow-y: auto; /* Enable scrolling for overflow */
+  }
+  
+  .institutions-box h3 {
+    font-size: 1.5rem;
+    margin-bottom: 10px;
+  }
+  
+  .institutions-box ul {
+    list-style-type: none;
+    padding: 0;
+    margin: 0;
+  }
+  
+  .institutions-box ul li {
+    font-size: 1rem;
+    padding: 5px 0;
+    border-bottom: 1px solid #ddd;
+  }
+  
+  .institutions-box ul li:last-child {
+    border-bottom: none; /* Remove border for the last item */
+  }
+  
   /* Mobile responsiveness */
   @media (max-width: 768px) {
     .steps-container, .testimonials-container, .stats-container {

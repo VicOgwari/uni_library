@@ -144,7 +144,7 @@ const DocumentSchema = new mongoose.Schema({
   });
   
   const generalDataSchema = new mongoose.Schema({
-    universities: { type: [String], default: [] },
+    institutions: { type: [String], default: [] },
     schools: { type: [String], default: [] },
     departments: { type: [String], default: [] },
     bookCount: { type: Number, default: 0 },

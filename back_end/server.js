@@ -19,7 +19,8 @@ initializeApp({
 const app = express();
 app.use(express.json());
 app.use(cors({ origin: 'http://localhost:3000' })); // or '*' to allow all origins
-
+app.use(express.json({ limit: "10mb" })); // Increase limit for JSON payloads
+app.use(express.urlencoded({ limit: "10mb", extended: true })); // Increase limit for URL-encoded data
 
 // MongoDB connection
 mongoose.connect('mongodb://localhost:27017/document-upload',
@@ -104,6 +105,16 @@ app.get('/api/check-duplicate', async (req, res) => {
     res.status(500).json({ error: 'Internal server error' });
   }
 });
+
+app.get('/api/fetch-general', async(req, res) => {
+  try{
+    const gd = await GeneralData.findOne();
+    res.status(200).json(gd)
+  }catch(error){
+    console.log("General data error:", error);
+    res.status(500).json({message: "Server error: General data error"})
+  }
+})
 
 // GET endpoint to retrieve documents by school
 app.get('/api/documents', async (req, res) => {
