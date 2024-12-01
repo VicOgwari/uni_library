@@ -1,92 +1,310 @@
-import React, { useState } from 'react';
+import { faThumbsDown, faThumbsUp } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import axios from 'axios';
+import { jwtDecode } from 'jwt-decode';
+import React, { useState, useEffect } from 'react';
 
-const CommentsSection = ({ scrollToPage }) => {
-  const [comments, setComments] = useState([
-    { id: 1, text: 'Great explanation on page 3!', author: 'User1', replies: [] },
-    { id: 2, text: 'Can you clarify the point on page 5?', author: 'User2', replies: [] },
-  ]);
+const CommentsSection = ({ scrollToPage, documentId }) => {
+  const [comments, setComments] = useState([]);
   const [newComment, setNewComment] = useState('');
-  const [replyComment, setReplyComment] = useState(''); // For handling reply inputs
-  const [replyTo, setReplyTo] = useState(null); // To know which comment is being replied to
+  const [replyComment, setReplyComment] = useState('');
+  const [replyTo, setReplyTo] = useState(null);
+  const userName = localStorage.getItem('userName');
+  const token = localStorage.getItem('token');
+  let userId;
 
-  // Helper function to add a new comment
-  const handleCommentSubmit = () => {
-    const newCommentData = { id: comments.length + 1, text: newComment, author: 'CurrentUser', replies: [] };
-    setComments([...comments, newCommentData]);
-    setNewComment('');
 
-    // Auto-scroll if comment contains a page reference
-    const pageMatch = newComment.match(/page (\d+)/i);
-    if (pageMatch) {
-      const page = parseInt(pageMatch[1], 10);
-      scrollToPage(page); // Scroll to the detected page
+  const MAX_VISIBLE_REPLIES = 2; // Limit of visible replies initially
+  useEffect(() => {
+    const loadComments = async () => {
+      try {
+        const response = await axios.get(`http://localhost:3500/api/documents/${documentId}/comments`);
+        setComments(response.data.reverse());
+      } catch (error) {
+        console.error('Error fetching comments:', error);
+      }
+    };
+    loadComments();
+  }, [documentId]);
+
+ 
+  const handleCommentSubmit = async () => {
+    try {
+      if (token) {
+        const decoded = jwtDecode(token);
+        userId = decoded.userId;
+      }
+
+      const newCommentData = {
+        _id: `temp-${Date.now()}`, // Temporary ID for optimistic updates
+        text: newComment,
+        author: userName,
+        authorId: userId,
+        likes: 0,
+        dislikes: 0,
+        replies: [],
+      };
+
+      // Update UI optimistically
+      setComments((prevComments) => [newCommentData, ...prevComments]);
+      setNewComment('');
+
+      // Call the backend to save the comment
+      await axios.post(
+        `http://localhost:3500/api/documents/${documentId}/comments`,
+        { text: newComment, author: userName, authorId: userId },
+        { headers: { 'Content-Type': 'application/json' } }
+      );
+
+      // Optionally reload comments for the final state
+    } catch (error) {
+      console.error('Error submitting comment:', error);
     }
   };
 
-  // Helper function to handle replies to comments
-  const handleReplySubmit = (commentId) => {
-    const updatedComments = comments.map((comment) => {
-      if (comment.id === commentId) {
-        return {
-          ...comment,
-          replies: [...comment.replies, { text: replyComment, author: 'CurrentUser' }],
-        };
+  const handleReplySubmit = async (commentId) => {
+    try {
+      if (token) {
+        const decoded = jwtDecode(token);
+        userId = decoded.userId;
       }
-      return comment;
-    });
 
-    setComments(updatedComments);
-    setReplyComment(''); // Clear reply input
-    setReplyTo(null); // Reset replyTo state
+      const newReplyData = {
+        _id: `temp-reply-${Date.now()}`, // Temporary ID for optimistic updates
+        text: replyComment,
+        author: userName,
+        authorId: userId,
+        likes: 0,
+        dislikes: 0,
+      };
+
+      // Update UI optimistically
+      setComments((prevComments) =>
+        prevComments.map((comment) =>
+          comment._id === commentId
+            ? { ...comment, replies: [newReplyData, ...comment.replies] }
+            : comment
+        )
+      );
+
+      setReplyComment('');
+      setReplyTo(null);
+
+      // Call the backend to save the reply
+      await axios.post(
+        `http://localhost:3500/api/documents/${documentId}/comments/${commentId}/replies`,
+        { text: replyComment, author: userName, authorId: userId }
+      );
+
+      // Optionally reload comments for the final state
+    } catch (error) {
+      console.error('Error submitting reply:', error);
+    }
   };
 
-  return (
-    <div>
-      <h3>Comments</h3>
-      <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
-        {comments.map((comment) => (
-          <div key={comment.id} style={{ marginBottom: '15px' }}>
-            <p><strong>{comment.author}:</strong> {comment.text}</p>
+  const updateReaction = async (commentId, replyId = null, reactionType) => {
+    try {
+      // Update UI optimistically
+      setComments((prevComments) =>
+        prevComments.map((comment) => {
+          if (comment._id === commentId) {
+            if (replyId) {
+              return {
+                ...comment,
+                replies: comment.replies.map((reply) =>
+                  reply._id === replyId
+                    ? { ...reply, [reactionType]: (reply[reactionType] || 0) + 1 }
+                    : reply
+                ),
+              };
+            }
+            return { ...comment, [reactionType]: (comment[reactionType] || 0) + 1 };
+          }
+          return comment;
+        })
+      );
 
-            {/* Display replies if any */}
+      // Call the backend to save the reaction
+      let url = '';
+      if (replyId) {
+        url = `http://localhost:3500/api/documents/${documentId}/comments/${commentId}/${replyId}/reaction`;
+      } else {
+        url = `http://localhost:3500/api/documents/${documentId}/comments/${commentId}/reaction`;
+      }
+      await axios.patch(url, { reactionType });
+    } catch (error) {
+      console.error('Error updating reaction:', error);
+    }
+  };
+
+
+
+  return (
+    <div style={{ maxWidth: '600px', margin: '20px auto', fontFamily: 'Arial, sans-serif' }}>
+      <div
+        style={{
+          maxHeight: '300px',
+          overflowY: 'auto',
+          border: '1px solid #ddd',
+          borderRadius: '5px',
+          background: '#f9f9f9',
+          padding: '10px',
+        }}
+      >
+        {comments.map((comment) => (
+          <div
+            key={comment._id}
+            style={{
+              marginBottom: '20px',
+              padding: '10px',
+              border: '1px solid #ddd',
+              borderRadius: '5px',
+              background: '#fff',
+              boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)',
+            }}
+          >
+            <p style={{ margin: '5px 0', color: '#333' }}>
+              <strong>{comment.author}:</strong> {comment.text}
+            </p>
+            <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginTop: '10px' }}>
+              <FontAwesomeIcon
+                icon={faThumbsUp}
+                style={{ cursor: 'pointer', color: 'green' }}
+                onClick={() => updateReaction(comment._id, null, 'likes')}
+              />
+              <span style={{ color: 'green' }}>{comment.likes}</span>
+              <FontAwesomeIcon
+                icon={faThumbsDown}
+                style={{ cursor: 'pointer', color: 'red' }}
+                onClick={() => updateReaction(comment._id, null, 'dislikes')}
+              />
+              <span style={{ color: 'red' }}>{comment.dislikes}</span>
+              <button
+                style={{
+                  marginLeft: 'auto',
+                  padding: '5px 10px',
+                  background: '#007bff',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '3px',
+                  cursor: 'pointer',
+                }}
+                onClick={() => setReplyTo(replyTo === comment._id ? null : comment._id)}
+              >
+                Reply
+              </button>
+            </div>
+
+            {/* Replies Section */}
             {comment.replies.length > 0 && (
-              <div style={{ marginLeft: '20px' }}>
-                {comment.replies.map((reply, index) => (
-                  <p key={index}><strong>{reply.author}:</strong> {reply.text}</p>
+              <div
+                style={{
+                  marginLeft: '20px',
+                  borderLeft: '2px solid #ddd',
+                  paddingLeft: '10px',
+                  marginTop: '10px',
+                }}
+              >
+                {comment.replies.slice(0, MAX_VISIBLE_REPLIES).map((reply) => (
+                  <div
+                    key={reply._id}
+                    style={{
+                      marginBottom: '10px',
+                      padding: '10px',
+                      border: '1px solid #ddd',
+                      borderRadius: '5px',
+                      background: '#f0f0f0',
+                    }}
+                  >
+                    <p style={{ margin: '5px 0', color: '#333' }}>
+                      <strong>{reply.author}:</strong> {reply.text}
+                    </p>
+                    <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginTop: '10px' }}>
+                      <FontAwesomeIcon
+                        icon={faThumbsUp}
+                        style={{ cursor: 'pointer', color: 'green' }}
+                        onClick={() => updateReaction(comment._id, reply._id, 'likes')}
+                      />
+                      <span style={{ color: 'green' }}>{reply.likes}</span>
+                      <FontAwesomeIcon
+                        icon={faThumbsDown}
+                        style={{ cursor: 'pointer', color: 'red' }}
+                        onClick={() => updateReaction(comment._id, reply._id, 'dislikes')}
+                      />
+                      <span style={{ color: 'red' }}>{reply.dislikes}</span>
+                    </div>
+                  </div>
                 ))}
               </div>
             )}
 
-            {/* Reply input */}
-            {replyTo === comment.id ? (
-              <>
+            {/* Reply Input */}
+            {replyTo === comment._id && (
+              <div style={{ marginTop: '10px', display: 'flex', gap: '10px' }}>
                 <input
                   type="text"
                   value={replyComment}
                   onChange={(e) => setReplyComment(e.target.value)}
                   placeholder="Write a reply..."
-                  style={{ width: '80%', marginTop: '5px', padding: '5px' }}
+                  style={{
+                    flex: 1,
+                    padding: '10px',
+                    border: '1px solid #ddd',
+                    borderRadius: '5px',
+                  }}
                 />
-                <button onClick={() => handleReplySubmit(comment.id)}>Reply</button>
-              </>
-            ) : (
-              <button onClick={() => setReplyTo(comment.id)}>Reply</button>
+                <button
+                  onClick={() => handleReplySubmit(comment._id)}
+                  style={{
+                    padding: '10px 20px',
+                    background: '#007bff',
+                    color: '#fff',
+                    border: 'none',
+                    borderRadius: '5px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Submit
+                </button>
+              </div>
             )}
           </div>
         ))}
       </div>
 
-      {/* Add new comment */}
-      <input
-        type="text"
-        value={newComment}
-        onChange={(e) => setNewComment(e.target.value)}
-        placeholder="Add a comment..."
-        style={{ width: '100%', marginTop: '10px', padding: '5px' }}
-      />
-      <button onClick={handleCommentSubmit}>Submit</button>
+      {/* Add New Comment */}
+      <div style={{ marginTop: '20px' }}>
+        <input
+          type="text"
+          value={newComment}
+          onChange={(e) => setNewComment(e.target.value)}
+          placeholder="Add a comment..."
+          style={{
+            width: '100%',
+            padding: '10px',
+            border: '1px solid #ddd',
+            borderRadius: '5px',
+          }}
+        />
+        <button
+          onClick={handleCommentSubmit}
+          style={{
+            marginTop: '10px',
+            width: '100%',
+            padding: '10px',
+            background: '#007bff',
+            color: '#fff',
+            border: 'none',
+            borderRadius: '5px',
+            cursor: 'pointer',
+          }}
+        >
+          Submit
+        </button>
+      </div>
     </div>
   );
+
 };
 
 export default CommentsSection;

@@ -87,7 +87,7 @@ const EditProfilePage = () => {
             const token = localStorage.getItem('token');
             if (!token) throw new Error('No token found');
   
-            const response = await fetch('/api/edit-profile', {
+            const response = await fetch('http://localhost:5000/api/edit-profile', {
               method: 'POST',
               headers: {
                 'Authorization': `Bearer ${token}`,
@@ -137,7 +137,7 @@ const EditProfilePage = () => {
         </div>
       ))}
 
-      <button onClick={handleSave} className="save-button">
+      <button onClick={() => handleSave} className="save-button">
         Save Changes
       </button>
 

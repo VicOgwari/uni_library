@@ -454,7 +454,7 @@ const DocumentCard = ({ document, backgroundColor }) => {
       <div style={statsBarStyle}>
         <div style={statItemStyle}>
           <FontAwesomeIcon icon={faEye} style={iconStyle} />
-          <h3>{document.viewCount || 0}</h3>
+          <h3>{document.viewsCount || 0}</h3>
         </div>
         <div style={statItemStyle}>
           <FontAwesomeIcon icon={faDownload} style={iconStyle} />

@@ -68,9 +68,7 @@ function App() {
     userId = decoded.userId;
     fetchUserData(userId);
   }
-  if (!token) {
-    throw new Error('No token found');
-  }
+ 
 
   
  

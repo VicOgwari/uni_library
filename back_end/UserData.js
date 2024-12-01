@@ -1,4 +1,4 @@
-// require('dotenv').config();
+require('dotenv').config();
 const multer = require('multer');
 const admin = require('firebase-admin');
 const express = require('express');
@@ -129,10 +129,11 @@ app.post('/auth/google', async (req, res) => {
         });
   
         await user.save();
+        const generalData = await GeneralData.findOne({}) || new GeneralData();
+        await generalData.incrementUserCount();
       }
 
-      const generalData = await GeneralData.findOne({}) || new GeneralData();
-      await generalData.incrementUserCount();
+     
   
       // If the user exists, log them in (generate a token)
       const token = jwt.sign(
@@ -333,11 +334,10 @@ app.get('/api/users/:id', async (req, res) => {
 
 
 
-app.post('/api/users/:id/follow', authenticateUser, async (req, res) => {
+app.post('/api/users/:id/follow', async (req, res) => {
   const userIdToFollow = req.params.id;
-  const currentUser = req.user;
-
-  // Add the follow request
+  const currentUserId = req.body.currentUserId; 
+  const currentUser = await User.findById(currentUserId);
   const userToFollow = await User.findById(userIdToFollow);
 
   if (!userToFollow.followers.includes(currentUser._id)) {
@@ -350,6 +350,20 @@ app.post('/api/users/:id/follow', authenticateUser, async (req, res) => {
     await currentUser.save();
   }
 
+  const mailOptions = {
+    from: 'ovogwari@gmail.com',
+    to: newUser.email,
+    subject: 'New follower on Green Books!',
+    text: `${currentUser.name} just started following you. Look up the user's profile on Green Books to verify the user.`,
+  };
+
+  transporter.sendMail(mailOptions, (error, info) => {
+    if (error) {
+      return res.status(500).json({ message: 'Error sending email', error });
+    }
+    res.status(201).json({ message: 'Sign-up successful. Check your email to verify your account.' });
+  });
+  
   return res.status(200).send('Follow request sent.');
 });
 
@@ -382,7 +396,7 @@ app.post('/api/documents/:id/support', authenticateUser, async (req, res) => {
 });
 
 app.post('/api/users/:id/unfollow', async (req, res) => {
-    const currentUserId = req.user._id;
+    const currentUserId = req.body.currentUserId; 
     const targetUserId = req.params.id;
   
     try {

@@ -35,11 +35,14 @@ mongoose.connect('mongodb://localhost:27017/document-upload',
 // POST route for uploading documents
 // Backend route (e.g., in Express.js)
 app.post('/api/documents', async (req, res) => {
-  const { title, description, publisherId, publisher, 
-    fileHash, fileUrl, school, department, levels, 
-    isTestPaper, isCourseContent, backgroundColor, coverArt, type } = req.body;
+  const {
+    title, description, publisherId, publisher, fileHash, fileUrl,
+    school, department, levels, isTestPaper, isCourseContent,
+    backgroundColor, coverArt, type,
+  } = req.body;
 
-  try {
+  try {    
+    // Save new document
     const newDocument = new Document({
       title,
       description,
@@ -53,34 +56,49 @@ app.post('/api/documents', async (req, res) => {
       backgroundColor,
       coverArt,
       isTestPaper,
-      isCourseContent, 
-      type
+      isCourseContent,
+      type,
     });
-
 
     await newDocument.save();
-
-    const user = await User.findById(publisherId).select('-password'); // Exclude password field
-
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }    
-    user.documentsContributed += 1;
-    user.recentActivity.push({
-      title: newDocument.title,
-      date: new Date(), 
-    });
-    await user.save();
-
-    const generalData = await GeneralData.findOne({}) || new GeneralData();
+    // Update general data
+    let generalData = await GeneralData.findOne({});
+    if (!generalData) {
+      console.log("Initializing GeneralData...");
+      generalData = new GeneralData();
+      await generalData.save();
+    }
     await generalData.incrementBookCount();
     await generalData.incrementBooksBySchool(school);
+    // Fetch user
+    const user = await User.findById(publisherId);
+
+    if (user) {
+      // Update user's document contribution
+      user.documentsContributed = (user.documentsContributed || 0) + 1;
+      user.recentActivity = user.recentActivity || [];
+      user.recentActivity.push({
+        title: newDocument.title,
+        date: new Date(),
+      });
+      await user.save();
+      console.log("User updated successfully:", user);
+    }else{
+      console.error("User not found for ID:", publisherId);
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+  
+
+   
+
     res.status(201).send('Document metadata saved successfully');
   } catch (error) {
-    console.error('Error saving document metadata:', error);
-    res.status(500).send('Error saving document metadata');
+    console.error("Error during request:", error);
+    res.status(500).json({ message: 'Error saving document metadata' });
   }
 });
+
 
 // Endpoint to check for duplicate files by hash
 app.get('/api/check-duplicate', async (req, res) => {
@@ -146,6 +164,137 @@ app.get('/api/documents/:id', async (req, res) => {
     res.status(500).json({ message: 'Server error' });
   }
 });
+
+app.patch('/api/documents/:id/view', async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const document = await Document.findById(id);
+    if (!document) {
+      return res.status(404).json({ message: 'Document not found' });
+    }
+
+    document.viewsCount += 1;
+    await document.save();
+
+    res.json({ viewsCount: document.viewsCount });
+  } catch (error) {
+    console.error('Error updating view count:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.post('/api/documents/:documentId/comments', async(req, res) => {
+  
+  const { documentId } = req.params;
+  const { text, author, authorId } = req.body;
+
+  try {
+    const document = await Document.findById(documentId);
+    if (!document) {
+      return res.status(404).json({ message: 'Document not found' });
+    }
+
+    const newComment = {
+      text,
+      author,
+      authorId,
+      likes: 0,
+      dislikes: 0,
+      replies: [],
+    };
+
+    try{
+      document.comments.push(newComment);
+    document.commentsCount = document.comments.length;
+    await document.save();
+    }catch(err){
+      console.log("Err:", err)
+    }
+    res.status(201).json({ message: 'Comment added successfully', comment: newComment });
+  } catch (error) {
+    res.status(500).json({ message: 'Error adding comment', error });
+  }
+});
+app.post('/api/documents/:documentId/comments/:commentId/replies', async(req, res) => {
+  const { documentId, commentId } = req.params;
+  const { text, author, authorId } = req.body;
+
+  try {
+    const document = await Document.findById(documentId);
+    if (!document) {
+      return res.status(404).json({ message: 'Document not found' });
+    }
+
+    const comment = document.comments.id(commentId);
+    if (!comment) {
+      return res.status(404).json({ message: 'Comment not found' });
+    }
+
+    const newReply = {
+      text,
+      author,
+      authorId,
+      likes: 0,
+      dislikes: 0,
+      createdAt: new Date(),
+    };
+
+    comment.replies.push(newReply);
+    await document.save();
+
+    res.status(201).json({ message: 'Reply added successfully', reply: newReply });
+  } catch (error) {
+    res.status(500).json({ message: 'Error adding reply', error });
+  }
+});
+app.patch('/api/documents/:documentId/comments/:commentId/:replyId?/reaction', async(req, res) => {
+  const { documentId, commentId, replyId } = req.params;
+  const { reactionType } = req.body; // 'like' or 'dislike'
+
+  try {
+    const document = await Document.findById(documentId);
+    if (!document) {
+      return res.status(404).json({ message: 'Document not found' });
+    }
+
+    const comment = document.comments.id(commentId);
+    if (!comment) {
+      return res.status(404).json({ message: 'Comment not found' });
+    }
+
+    if (replyId) {
+      const reply = comment.replies.id(replyId);
+      if (!reply) {
+        return res.status(404).json({ message: 'Reply not found' });
+      }
+
+      if (reactionType === 'likes') reply.likes += 1;
+      if (reactionType === 'dislikes') reply.dislikes += 1;
+    } else {
+      if (reactionType === 'likes') comment.likes += 1;
+      if (reactionType === 'dislikes') comment.dislikes += 1;
+    }
+
+    await document.save();
+    res.status(200).json({ message: 'Reaction updated successfully' });
+  } catch (error) {
+    res.status(500).json({ message: 'Error updating reaction', error });
+  }
+});
+app.get('/api/documents/:documentId/comments', async (req, res) => {
+  try {
+    const { documentId } = req.params;
+    const document = await Document.findById(documentId).select('comments');
+    if (!document) {
+      return res.status(404).json({ message: 'Document not found' });
+    }
+    res.status(200).json(document.comments);
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to fetch comments', error });
+  }
+});
+
 
 app.get('/proxy', async (req, res) => {
   try {
@@ -321,9 +470,13 @@ app.patch('/api/blogs/:id/publish', async (req, res) => {
     if (!blog) return res.status(404).json({ message: "Blog not found" });
     if (!blog.finalized) return res.status(400).json({ message: "Blog must be finalized before publishing." });
 
-    blog.isPublished = true;
-    blog.publishDate = new Date();
-    await blog.save();
+    try{
+      blog.isPublished = true;
+      blog.publishDate = new Date();
+      await blog.save();
+    }catch(err){
+      console.log("Blog error:", err)
+    }
     res.json({ message: "Blog published successfully" });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -419,9 +572,9 @@ app.patch('/api/blogs/:blogId/dislike', async (req, res) => {
 // Add a comment
 app.post('/api/blogs/:blogId/comment', async (req, res) => {
   try {
-    const { text, author } = req.body;
+    const { text, author, authorId } = req.body;
     const blog = await BlogPost.findById(req.params.blogId);
-    const newComment = { text, author };
+    const newComment = { text, author, authorId };
     blog.comments.push(newComment);
     blog.commentCount += 1;
     await blog.save();
@@ -430,6 +583,21 @@ app.post('/api/blogs/:blogId/comment', async (req, res) => {
     res.status(500).json({ error: 'Failed to add comment' });
   }
 });
+
+app.get('/api/blogs/:blogId/comments', async (req, res) => {
+  const { blogId } = req.params;
+
+  try {
+    const blog = await BlogPost.findById(blogId).populate('comments'); // Assuming `comments` is an array of comment IDs
+    if (!blog) return res.status(404).json({ message: 'Blog post not found' });
+
+    res.status(200).json(blog.comments);
+  } catch (error) {
+    console.error("Error fetching comments:", error);
+    res.status(500).json({ message: 'Error fetching comments' });
+  }
+});
+
 
 app.patch('/api/blogs/:blogId/view', async (req, res) => {
   const { blogId } = req.params;

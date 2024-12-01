@@ -1,3 +1,4 @@
+import { jwtDecode } from 'jwt-decode';
 import React, { useState, useEffect } from 'react';
 
 const ContributorsSection = ({ docId, document, user, publisher }) => {
@@ -58,17 +59,27 @@ const ContributorsSection = ({ docId, document, user, publisher }) => {
 
   // Handle follow request to gain permission
   const followPublisher = async () => {
-    try {
-      await fetch(`/api/users/${document.publisherId}/follow`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${user.token}`
-        }
-      });
-      alert('Follow request sent!');
-    } catch (error) {
-      console.error('Failed to follow publisher', error);
+    const token = localStorage.getItem('token');
+    if (token) {
+      const decoded = jwtDecode(token);
+      const currentUserId = decoded.userId;
+
+      try {
+        await fetch(`http://localhost:5000/api/users/${document.publisherId}/follow`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${user.token}`
+          },
+          body: JSON.stringify({
+              currentUserId, 
+          })
+        });
+        alert('Follow request sent!');
+      } catch (error) {
+        console.error('Failed to follow publisher', error);
+      }
     }
+    
   };
 
   return (

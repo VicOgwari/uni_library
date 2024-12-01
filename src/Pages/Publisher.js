@@ -309,7 +309,7 @@ const Publisher = () => {
           // Create a reference for the file inside "library-documents"
           //const fileRef = ref(documentStorage, `library-documents/${file.name}`);
           const storageRef = ref(storage, `library-document-uploads/${file.name}-${Date.now()}`);
-          const uploadTask = uploadBytesResumable(storageRef, fileDetails[index].coverArt);          
+          const uploadTask = uploadBytesResumable(storageRef, file);          
       
           uploadTask.on(
             "state_changed",
@@ -333,7 +333,7 @@ const Publisher = () => {
                 const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
                 if(fileDetails[index].coverArt){
                   const storageRef1 = ref(storage, `document-cover-art/${file.name}-${Date.now()}`);
-                  const uploadTask1 = uploadBytesResumable(storageRef1, file);
+                  const uploadTask1 = uploadBytesResumable(storageRef1, fileDetails[index].coverArt);
                   uploadTask1.on("state_changed", (snapshot) => {
       
                   }, (error) => {

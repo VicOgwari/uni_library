@@ -90,24 +90,34 @@ const ProfilePage = () => {
 
   const handleFollow = async () => {
     try {
-      const url = isFollowing
-        ? `/api/users/${viewedUser._id}/unfollow`
-        : `/api/users/${viewedUser._id}/follow`;
+      const token = localStorage.getItem('token');
+      if (token) {
+        const decoded = jwtDecode(token);
+        const currentUserId = decoded.userId;
+        const url = isFollowing
+        ? `http://localhost:5000/api/users/${viewedUser._id}/unfollow`
+        : `http://localhost:5000/api/users/${viewedUser._id}/follow`;
 
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('token')}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (response.ok) {
-        setIsFollowing(!isFollowing); // Toggle follow state
-      } else {
-        const errorData = await response.json();
-        console.error('Error updating follow status:', errorData.message);
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem('token')}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+              currentUserId, 
+          })
+        });
+        if (response.ok) {
+          setIsFollowing(!isFollowing); // Toggle follow state
+        } else {
+          const errorData = await response.json();
+          console.error('Error updating follow status:', errorData.message);
+        }
+      }else{
+        throw new Error('No token found');
       }
+      
     } catch (error) {
       console.error('Error updating follow status:', error);
     }

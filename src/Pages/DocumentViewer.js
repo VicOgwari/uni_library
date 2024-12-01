@@ -1,117 +1,95 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import "react-pdf/dist/Page/AnnotationLayer.css";import { Tabs, Tab, Box } from '@mui/material'; // Material-UI for the tab navigation
+import { Tabs, Tab } from '@mui/material'; // Material-UI for the tab navigation
 import axios from 'axios';
 import CommentsSection from './CommentsSection';
 import ContributorsSection from './ContributorsSection';
 
-
-
-const DocumentViewer = ({currentUser}) => {
+const DocumentViewer = ({ currentUser }) => {
   const { id } = useParams(); // Get document ID from the URL
   const [numPages, setNumPages] = useState(null);
-  const [fileUrl, setFileUrl] = useState(null);
-  const [pageNumber, setPageNumber] = useState(1); // Track current page number
-  const [activeTab, setActiveTab] = useState(0); // 0 for Comments, 1 for Contributors
+  const [fileUrl, setFileUrl] = useState('');
+  const [pageNumber, setPageNumber] = useState(1);
+  const [activeTab, setActiveTab] = useState(0); // 0: Comments, 1: Contributors
   const [isSidePanelVisible, setIsSidePanelVisible] = useState(true);
-  const [docResponse, setDocResponse] = useState();
-  const [publisherResponse, setPublisherResponse] = useState();
+  const [docResponse, setDocResponse] = useState(null);
+  const [publisherResponse, setPublisherResponse] = useState(null);
 
-  // useEffect(() => {
-  //   // Fetch document data based on the documentId
-  //   const fetchDocument = async () => {
-  //     const response = await fetch(`/api/documents/${id}`);
-  //     const data = await response.json();
-  //     setDocument(data);
-  //   };
-
-  //   // Fetch current user data (from localStorage or API)
-  //   const currentUser = JSON.parse(localStorage.getItem('user'));
-  //   setUser(currentUser);
-
-  //   fetchDocument();
-  // }, [id]);
-
-
+  // Fetch document data
   useEffect(() => {
-    const fetchUserData = async (userId) => {
+    if (!id) {
+      console.error("Document ID is undefined or not provided in the URL.");
+      return;
+    }
+  
+    const fetchDocumentData = async () => {
       try {
-        const publisher = await axios.get(`http://localhost:5000/api/users/${userId}`);
-        setPublisherResponse(publisher.data);  
-        console.log(publisher);
-
-
-      } catch (error) {
-        console.error('Error fetching user data:', error);
-        if (error.message === 'No token found') {
-          // navigate('/signin'); // If there's no token, redirect to sign in
+        // Check session storage to prevent multiple increments
+        const viewed = sessionStorage.getItem(`viewed-${id}`);
+        if (!viewed) {
+          // Increment views
+          await fetch(`http://localhost:3500/api/documents/${id}/view`, { method: 'PATCH' });
+          sessionStorage.setItem(`viewed-${id}`, "true"); // Mark as viewed
         }
-      } 
-      console.log(publisherResponse);
-
-    };
-
-    const fetchDocument = async () => {
-      try {
+  
+        // Fetch document details
         const response = await axios.get(`http://localhost:3500/api/documents/${id}`);
-        const docResponse = response.data; // Store the response data
-        
-        if (docResponse && docResponse.fileUrl) {
-          // Fetch the file as a blob from the fileUrl
-          setDocResponse(docResponse);
-          fetchUserData(docResponse.publisherId);
-
-          const fileResponse = await fetch(`http://localhost:3500/proxy?url=${encodeURIComponent(docResponse.fileUrl)}`);
-          const blob = await fileResponse.blob();
-    
-          // Create an object URL for the blob
-          const objectUrl = URL.createObjectURL(blob);
-          
-          setFileUrl(objectUrl ? objectUrl : `http://www.placeholderdocument.com/fix-this-later`);
-
-        } else {
-          console.error("Invalid document response or fileUrl not found.");
+        const documentData = response.data;
+  
+        if (!documentData || !documentData.fileUrl) {
+          console.error("Invalid document data or missing file URL.");
+          return;
         }
+  
+        setDocResponse(documentData);
+        fetchPublisherData(documentData.publisherId); // Fetch publisher details
+  
+        // Load the file as a blob
+        const fileResponse = await fetch(
+          `http://localhost:3500/proxy?url=${encodeURIComponent(documentData.fileUrl)}`
+        );
+        const blob = await fileResponse.blob();
+        const objectUrl = URL.createObjectURL(blob);
+  
+        setFileUrl(objectUrl);
       } catch (error) {
-        console.error('Error fetching document:', error);
+        console.error("Error fetching document data:", error);
       }
     };
-
-    
-
-    fetchDocument();
-
+  
+    const fetchPublisherData = async (publisherId) => {
+      try {
+        const response = await axios.get(`http://localhost:5000/api/users/${publisherId}`);
+        setPublisherResponse(response.data);
+      } catch (error) {
+        console.error("Error fetching publisher data:", error);
+      }
+    };
+  
+    fetchDocumentData();
   }, [id]);
+  
+  // Toggle side panel visibility
+  const toggleSidePanel = () => setIsSidePanelVisible((prev) => !prev);
 
+  // Handle tab switching
+  const handleTabChange = (event, newValue) => setActiveTab(newValue);
 
-  const onDocumentLoadSuccess = ({ numPages }) => {
-    setNumPages(numPages);
-  };
-
-const toggleSidePanel = () => {
-    setIsSidePanelVisible(!isSidePanelVisible);
-  };
-
-  // Switch tab between Comments and Contributors
-  const handleTabChange = (event, newValue) => {
-    setActiveTab(newValue);
-  };
-
-  // Function to scroll to a specific page if a comment refers to it
+  // Scroll to a specific page (triggered by comments)
   const scrollToPage = (page) => {
     if (page >= 1 && page <= numPages) {
       setPageNumber(page);
     }
   };
 
+  // Inline styles
   const containerStyle = {
     display: 'flex',
     height: '100vh',
-  
   };
 
   const viewerStyle = {
-    flex: isSidePanelVisible ? '4' : '1', // Adjust width when the panel is hidden
+    flex: isSidePanelVisible ? '3' : '1',
     transition: 'flex 0.3s ease',
     padding: '0px',
   };
@@ -125,16 +103,6 @@ const toggleSidePanel = () => {
     transition: 'display 0.3s ease',
   };
 
-  const divStyle = {
-    display: 'flex',
-    flexDirection: 'column',
-    position: 'absolute',
-    bottom: '10px',
-    left: '1px',
-    padding: '5px 10px',
-    alignItems: 'center',
-    backgroundColor: '#f5f5f5'
-  }
   const toggleButtonStyle = {
     backgroundColor: '#007BFF',
     color: '#fff',
@@ -142,46 +110,46 @@ const toggleSidePanel = () => {
     border: 'none',
     borderRadius: '4px',
     cursor: 'pointer',
-    zIndex: 1000, // Ensure button appears above other elements
+    zIndex: 1000,
   };
-
 
   return (
     <div style={containerStyle}>
-    {/* Toggle Button */}
-    <div style={divStyle}>
-      <button style={toggleButtonStyle} onClick={toggleSidePanel}>
-        {isSidePanelVisible ? 'Full view' : 'Contributions'}
-      </button>
-      <button style={toggleButtonStyle}>
-        Download
-      </button>
-    </div>
+      {/* Toggle Button */}
+      <div style={{ position: 'absolute', bottom: '10px', left: '10px', zIndex: 1000 }}>
+        <button style={toggleButtonStyle} onClick={toggleSidePanel}>
+          {isSidePanelVisible ? 'Full View' : 'Contributions'}
+        </button>
+        <button style={toggleButtonStyle}>Download</button>
+      </div>
 
-    {/* Document Viewer */}
-    <div style={viewerStyle}>
-      <iframe
-        src={`${fileUrl}#toolbar=0`}
-        width="100%"
-        height="100%"
-        style={{ width: '100%', height: '100%' }}
-        title="Embedded PDF Viewer, non-downloadable PDF"
-      ></iframe>
-      <p>Page {pageNumber} of {numPages}</p>
-    </div>
+      {/* Document Viewer */}
+      <div style={viewerStyle}>
+      {fileUrl ? (
+          <iframe
+            src={`${fileUrl}#toolbar=0`}
+            width="100%"
+            height="100%"
+            style={{ border: 'none' }}
+            title="Document Viewer"
+          />
+        ) : (
+          <p>Loading document...</p>
+        )}
+        <p>Page {pageNumber} of {numPages}</p>
+      </div>
 
-    {/* Side Panel */}
-    <div style={sidePanelStyle}>
-      <Tabs value={activeTab} onChange={handleTabChange} indicatorColor="primary" textColor="primary">
-        <Tab label="Comments" />
-        <Tab label="Contributors" />
-      </Tabs>
+      {/* Side Panel */}
+      <div style={sidePanelStyle}>
+        <Tabs value={activeTab} onChange={handleTabChange} indicatorColor="primary" textColor="primary">
+          <Tab label="Comments" />
+          <Tab label="Contributors" />
+        </Tabs>
 
-      {/* Conditional rendering based on active tab */}
-      {activeTab === 0 && <CommentsSection scrollToPage={scrollToPage} />}
-      {activeTab === 1 && <ContributorsSection docId={id} document={docResponse} user={currentUser} publisher={publisherResponse} />}
+        {activeTab === 0 && <CommentsSection scrollToPage={scrollToPage} documentId={id} />}
+        {activeTab === 1 && <ContributorsSection docId={id} document={docResponse} user={currentUser} publisher={publisherResponse} />}
+      </div>
     </div>
-  </div>
   );
 };
 

@@ -44,15 +44,50 @@ const userSchema = new mongoose.Schema({
 const replySchema = new mongoose.Schema({
   text: { type: String, required: true },
   author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  createdAt: { type: Date, default: Date.now }
+  createdAt: { type: Date, default: Date.now },
+  likes: { type: Number, default: 0 },
+  dislikes: { type: Number, default: 0 },
+  createdAt: { type: Date, default: Date.now },
 });
 
 const commentSchema = new mongoose.Schema({
-  text: { type: String, required: true },
-  author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  replies: [replySchema], // Nested replies schema
-  createdAt: { type: Date, default: Date.now }
+  text: {
+    type: String,
+    required: true,
+  },
+  author: {
+    type: String, // Display name or username
+    required: true,
+  },
+  authorId: {
+    type: mongoose.Schema.Types.ObjectId, // Reference to User
+    ref: 'User',
+    required: true,
+  },
+  likes: {
+    type: Number,
+    default: 0,
+  },
+  dislikes: {
+    type: Number,
+    default: 0,
+  },
+  replies: [
+    {
+      text: String,
+      author: String,
+      authorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      likes: { type: Number, default: 0 },
+      dislikes: { type: Number, default: 0 },
+      createdAt: { type: Date, default: Date.now },
+    },
+  ],
+  createdAt: {
+    type: Date,
+    default: Date.now,
+  },
 });
+
 
 const DocumentSchema = new mongoose.Schema({
     title: {
@@ -140,7 +175,8 @@ const DocumentSchema = new mongoose.Schema({
     contributorsCount: { // New field to track the number of contributors
       type: Number,
       default: 0
-    }
+    },
+    comments: [commentSchema], // Array of comments
   });
   
   const generalDataSchema = new mongoose.Schema({
@@ -280,6 +316,7 @@ const blogSchema = new mongoose.Schema({
     {
       text: { type: String, required: true },
       author: { type: String, required: true }, // Optional: could also be user ID
+      authorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
       timestamp: { type: Date, default: Date.now },
     },
   ],

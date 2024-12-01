@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import './Home.css';
 import axios from 'axios';
+import { format } from 'date-fns';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faEye, faThumbsDown, faThumbsUp } from '@fortawesome/free-solid-svg-icons';
 import { jwtDecode } from "jwt-decode";
@@ -205,6 +206,7 @@ const closeModal = () => {
         <div className="blog-posts-container">
                 {blogPosts.length > 0 ? (
                     blogPosts.map((post, index) => (
+                      
                         <div key={index} className="blog-post-card" onClick={() => {openPost(post._id)}}>
                             {/* Post Title */}
                             <h4>{post.title}</h4>
@@ -230,6 +232,8 @@ const closeModal = () => {
                                     <span> <FontAwesomeIcon icon={faThumbsDown}/> {post.dislikeCount || 0}</span>
                                     <span> Comments: {post.comments ? post.comments.length : 0}</span>
                                 </div>
+                                <p style={{fontWeight: "bold"}}>- {format(new Date(post.createdAt), 'PPPpp')} -</p>
+
                             </div>
                         </div>
                     ))
